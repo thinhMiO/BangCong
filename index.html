@@ -389,6 +389,15 @@
               <i class="fa-solid fa-chevron-right"></i>
             </button>
           </div>
+          <script>
+            (function () {
+              var now = new Date();
+              var selM = document.getElementById("selectMonth");
+              if (selM) selM.value = String(now.getMonth() + 1);
+              var inpY = document.getElementById("inputYear");
+              if (inpY) inpY.value = String(now.getFullYear());
+            })();
+          </script>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-medium text-slate-800">
@@ -1820,7 +1829,7 @@
   <div id="toastContainer" class="fixed bottom-14 xl:bottom-5 right-3 xl:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- SCRIPT (Thêm version để chống kẹt cache trình duyệt khi deploy) -->
-  <script src="app.js?v=20261201_realtime_month"></script>
+  <script src="app.js?v=20261201_realtime_month_v2"></script>
 </body>
 
 </html>
