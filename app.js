@@ -2604,11 +2604,16 @@ function renderUnifiedTable() {
   tbody.innerHTML = "";
   let countSundays = 0;
   let countNightShifts = 0;
+  const nowToday = new Date();
+  const realTodayY = nowToday.getFullYear();
+  const realTodayM = nowToday.getMonth() + 1;
+  const realTodayD = nowToday.getDate();
 
   for (let day = 1; day <= totalDays; day++) {
     const d = new Date(currentYear, currentMonth - 1, day);
     const dayOfWeek = d.getDay();
     const isSunday = (dayOfWeek === 0);
+    const isToday = (currentYear === realTodayY && currentMonth === realTodayM && day === realTodayD);
     if (isSunday) countSundays++;
 
     const dayName = `${day} - ${VIETNAMESE_WEEKDAYS[dayOfWeek]}`;
@@ -2642,10 +2647,16 @@ function renderUnifiedTable() {
     const isSpecialLeave = LEAVE_CODES.includes(shiftUpper) || LEAVE_CODES.includes(rawAct) || rawAct === "4";
 
     const tr = document.createElement("tr");
-    tr.className = `border-b border-black text-center ${isSunday ? "bg-green-highlight" : "hover:bg-blue-50/50"}`;
+    const rowHighlightClass = isToday
+      ? "bg-today-highlight"
+      : (isSunday ? "bg-green-highlight" : "hover:bg-blue-50/50");
+    tr.className = `border-b border-black text-center ${rowHighlightClass}`;
+    const todayBadgeHtml = isToday
+      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-600 text-white text-[10px] rounded font-bold align-middle no-print">Hôm nay</span>`
+      : "";
 
     tr.innerHTML = `
-      <td class="border-r border-black py-1 px-1 font-semibold whitespace-nowrap text-left sticky-col-left">${dayName}</td>
+      <td class="border-r border-black py-1 px-1 font-semibold whitespace-nowrap text-left sticky-col-left">${dayName}${todayBadgeHtml}</td>
       <td class="border-r border-black py-1 px-1 no-print whitespace-nowrap">
         <div class="inline-flex items-center gap-1">
           <button type="button" onclick="setDayShift(${day}, 'day')" class="shift-btn ${shift === 'day' ? 'shift-day-active' : 'bg-white hover:bg-yellow-50 text-slate-700 border border-slate-300'}" title="Tự điền Ca Ngày (8h + 3h OT)">☀️</button>
@@ -4925,29 +4936,43 @@ function syncMonthYearUI() {
   if (summaryLabel) summaryLabel.innerText = String(currentYear);
 }
 
+let _lastRealtimeDay = _initialNow.getDate();
 let _lastRealtimeMonth = _initialNow.getMonth() + 1;
 let _lastRealtimeYear = _initialNow.getFullYear();
 
 function startRealtimeMonthSync() {
   const checkRollover = async () => {
     const now = new Date();
+    const realD = now.getDate();
     const realM = now.getMonth() + 1;
     const realY = now.getFullYear();
-    if (realM === _lastRealtimeMonth && realY === _lastRealtimeYear) return;
 
-    const wasViewingRealtime = (currentMonth === _lastRealtimeMonth && currentYear === _lastRealtimeYear);
-    _lastRealtimeMonth = realM;
-    _lastRealtimeYear = realY;
+    if (realM !== _lastRealtimeMonth || realY !== _lastRealtimeYear) {
+      const wasViewingRealtime = (currentMonth === _lastRealtimeMonth && currentYear === _lastRealtimeYear);
+      _lastRealtimeDay = realD;
+      _lastRealtimeMonth = realM;
+      _lastRealtimeYear = realY;
 
-    if (wasViewingRealtime) {
-      if (realY !== currentYear && typeof window.switchYear === "function") {
-        await window.switchYear(realY);
+      if (wasViewingRealtime) {
+        if (realY !== currentYear && typeof window.switchYear === "function") {
+          await window.switchYear(realY);
+        }
+        if (realM !== currentMonth && typeof window.goToMonth === "function") {
+          window.goToMonth(realM);
+        }
+        syncMonthYearUI();
+        showToast(`📅 Đã tự động chuyển sang Tháng ${realM}/${realY} theo thời gian thực!`);
+      } else {
+        renderUnifiedTable();
       }
-      if (realM !== currentMonth && typeof window.goToMonth === "function") {
-        window.goToMonth(realM);
+      return;
+    }
+
+    if (realD !== _lastRealtimeDay) {
+      _lastRealtimeDay = realD;
+      if (currentMonth === realM && currentYear === realY) {
+        renderUnifiedTable();
       }
-      syncMonthYearUI();
-      showToast(`📅 Đã tự động chuyển sang Tháng ${realM}/${realY} theo thời gian thực!`);
     }
   };
 
