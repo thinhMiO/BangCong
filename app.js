@@ -30,6 +30,37 @@ let allYearsStore = {};
 window.allYearsStore = allYearsStore;
 
 // ========================================================
+// TỰ ĐỘNG DỌN DẸP CACHE TRÌNH DUYỆT CŨ VÀ ĐIỆN THOẠI (AUTO-PURGE)
+// ========================================================
+const APP_STORAGE_VERSION = "20261121_V5_PURGE_MOBILE";
+try {
+  if (localStorage.getItem("app_storage_version") !== APP_STORAGE_VERSION) {
+    console.log("🧹 Dọn dẹp cache dữ liệu cũ trên thiết bị để đồng bộ mới...");
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (
+        k.startsWith("att_") || 
+        k.startsWith("cfg_") || 
+        k.startsWith("emp_data_") || 
+        k === "app_employees_list" || 
+        k === "app_current_emp_id" ||
+        k === "monthlyStore" ||
+        k === "monthlyConfigStore" ||
+        k === "allYearsStore" ||
+        k === "app_data_version"
+      )) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+    localStorage.setItem("app_storage_version", APP_STORAGE_VERSION);
+  }
+} catch (e) {
+  console.warn("Storage auto-purge error:", e);
+}
+
+// ========================================================
 // HỆ THỐNG ĐA NHÂN VIÊN (MULTI-EMPLOYEE PROFILES)
 // Mỗi nhân viên có hồ sơ mức lương, phụ cấp và bảng chấm công riêng biệt
 // ========================================================
@@ -4883,8 +4914,53 @@ function setupMobileResponsiveControls() {
   }
 }
 
+function syncMonthYearUI() {
+  const selMonth = document.getElementById("selectMonth");
+  if (selMonth) selMonth.value = String(currentMonth);
+  const inputYear = document.getElementById("inputYear");
+  if (inputYear) inputYear.value = String(currentYear);
+  const selectYearSummary = document.getElementById("selectYearSummary");
+  if (selectYearSummary) selectYearSummary.value = String(currentYear);
+  const summaryLabel = document.getElementById("summaryYearLabel");
+  if (summaryLabel) summaryLabel.innerText = String(currentYear);
+}
+
+let _lastRealtimeMonth = _initialNow.getMonth() + 1;
+let _lastRealtimeYear = _initialNow.getFullYear();
+
+function startRealtimeMonthSync() {
+  const checkRollover = async () => {
+    const now = new Date();
+    const realM = now.getMonth() + 1;
+    const realY = now.getFullYear();
+    if (realM === _lastRealtimeMonth && realY === _lastRealtimeYear) return;
+
+    const wasViewingRealtime = (currentMonth === _lastRealtimeMonth && currentYear === _lastRealtimeYear);
+    _lastRealtimeMonth = realM;
+    _lastRealtimeYear = realY;
+
+    if (wasViewingRealtime) {
+      if (realY !== currentYear && typeof window.switchYear === "function") {
+        await window.switchYear(realY);
+      }
+      if (realM !== currentMonth && typeof window.goToMonth === "function") {
+        window.goToMonth(realM);
+      }
+      syncMonthYearUI();
+      showToast(`📅 Đã tự động chuyển sang Tháng ${realM}/${realY} theo thời gian thực!`);
+    }
+  };
+
+  setInterval(checkRollover, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkRollover();
+  });
+  window.addEventListener("focus", checkRollover);
+}
+
 // Khởi chạy khi tải trang
 window.addEventListener("DOMContentLoaded", async () => {
+  syncMonthYearUI();
   initEmployees();
   setupEmployeeEventListeners();
   setupMobileResponsiveControls();
@@ -4894,12 +4970,15 @@ window.addEventListener("DOMContentLoaded", async () => {
   // 1. Nạp từ CSDL / localStorage tách biệt theo nhân viên hiện tại (currentEmpId)
   await loadAllMonthsFromBackendOrStorage(currentYear, currentEmpId);
   await loadFromBackendOrStorage(currentMonth, currentYear, currentEmpId);
+  syncMonthYearUI();
   loadConfigStoreToInputs(currentMonth);
   renderUnifiedTable();
 
   // 2. Tự động đồng bộ 2 chiều với Firebase Realtime Cloud (Máy tính ↔ Điện thoại)
   await pullFromFirebase(true);
+  syncMonthYearUI();
   listenFirebaseRealtime();
+  startRealtimeMonthSync();
 
   // 3. Nút bấm "Đồng bộ Cloud" thủ công
   const btnManual = document.getElementById("btnManualSyncCloud");
