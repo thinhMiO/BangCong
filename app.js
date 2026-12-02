@@ -79,7 +79,79 @@ let currentEmpId = "emp_default";
 let employeesDataStore = {};
 let currentAuthRole = null; // 'admin' | 'employee' | null
 let currentAuthEmpId = null; // empId if 'employee'
-let adminPassword = "admin123";
+const ADMIN_PASS_SALT = "BangCong_Salt_2026:";
+const DEFAULT_ADMIN_PASS_HASH = "69729b61f6f47e29c2a99fa003d960fdc843404b3578a9cb8a8d79d2a293d913";
+// Mã thủ công cố định (chỉ lưu bản băm SHA-256 trong code, không lưu chữ thường, không bị thay đổi khi tạo mã tự động)
+const FIXED_ADMIN_PASSKEY_HASH = "94bcc0cd36707a16c6f8a3e090ed4cfa75fe252daad7ee604f9e4912bee9703d";
+const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 giờ
+
+function getStoredAdminPassHash() {
+  return localStorage.getItem("app_admin_pass_hash") || DEFAULT_ADMIN_PASS_HASH;
+}
+
+function getStoredAdminRecoveryHash() {
+  return localStorage.getItem("app_admin_recovery_hash") || "";
+}
+
+function sha256PureJS(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = "";
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+  let hash = sha256PureJS.h = sha256PureJS.h || [];
+  const k = sha256PureJS.k = sha256PureJS.k || [];
+  let primeCounter = k.length;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += "\x80";
+  while (ascii.length % 64 - 56) ascii += "\x00";
+  for (let i = 0; i < ascii.length; i++) {
+    const j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((asciiBitLength / maxWord) | 0);
+  words[words.length] = (asciiBitLength);
+  let h = hash.slice(0, 8);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = h.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = h[0], e = h[4];
+      const temp1 = h[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+      const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+      h = [(temp1 + temp2) | 0].concat(h);
+      h[4] = (h[4] + temp1) | 0;
+      h.pop();
+    }
+    for (let i = 0; i < 8; i++) h[i] = (h[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (h[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : "") + b.toString(16);
+    }
+  }
+  return result;
+}
+
+async function hashAdminPassword(plain) {
+  const input = ADMIN_PASS_SALT + String(plain || "");
+  if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  const utf8Bytes = unescape(encodeURIComponent(input));
+  return sha256PureJS(utf8Bytes);
+}
 
 window.employeesList = employeesList;
 window.currentEmpId = currentEmpId;
@@ -345,6 +417,9 @@ async function switchEmployee(targetEmpId) {
   renderYearSummary();
   renderMultiYearSummary();
   renderAnnualLeaveTable();
+  if (typeof window.GoldApp !== "undefined" && currentView === "gold") {
+    window.GoldApp.reloadForCurrentEmployee();
+  }
   triggerFirebaseAutoSync();
 
   const emp = employeesList.find(e => e.id === currentEmpId);
@@ -377,6 +452,7 @@ function renderEmployeeSelect() {
 }
 
 function addNewEmployee(name, dept, cardId, annualLeaveTotal, baseSalary, posAllowance, senAllowance, bankAccount, bankName, startDate, probationEndDate, annualLeaveUsed, extraSalaryConfig) {
+  if (currentAuthRole !== "admin") { showToast("⚠️ Chỉ Admin mới có quyền thêm nhân viên!", "error"); return; }
   saveCurrentEmployeeData();
 
   const newId = "emp_" + Date.now();
@@ -474,6 +550,7 @@ function addNewEmployee(name, dept, cardId, annualLeaveTotal, baseSalary, posAll
 }
 
 function updateCurrentEmployeeInfo(name, dept, cardId, annualLeaveTotal, baseSalary, posAllowance, senAllowance, bankAccount, bankName, startDate, probationEndDate, annualLeaveUsed, extraSalaryConfig) {
+  if (currentAuthRole !== "admin") { showToast("⚠️ Chỉ Admin mới có quyền sửa hồ sơ nhân viên!", "error"); return; }
   const emp = employeesList.find(e => e.id === currentEmpId);
   if (!emp) return;
   if (name && name.trim()) emp.name = name.trim();
@@ -572,6 +649,7 @@ function updateCurrentEmployeeInfo(name, dept, cardId, annualLeaveTotal, baseSal
 const renameCurrentEmployee = updateCurrentEmployeeInfo;
 
 function deleteCurrentEmployee() {
+  if (currentAuthRole !== "admin") { showToast("⚠️ Chỉ Admin mới có quyền xóa nhân viên!", "error"); return; }
   if (employeesList.length <= 1) {
     const currentName = employeesList[0]?.name || "này";
     const confirmed = confirm(
@@ -678,6 +756,7 @@ function deleteCurrentEmployee() {
 
 // Xóa sạch toàn bộ hệ thống để làm lại từ đầu (Factory Reset)
 async function resetAllDataFactory() {
+  if (currentAuthRole !== "admin") { showToast("⚠️ Chỉ Admin mới có quyền Reset toàn bộ hệ thống!", "error"); return; }
   const confirmed = confirm(
     "⚠️ CẢNH BÁO NGUY HIỂM: BẠN CÓ CHẮC CHẮN MUỐN XÓA TOÀN BỘ DỮ LIỆU?\n\n" +
     "• Toàn bộ danh sách nhân viên sẽ bị xóa.\n" +
@@ -1185,6 +1264,22 @@ function applyAuthUI() {
       empLockedSummaryLabel.innerHTML = `<i class="fa-solid fa-user-check text-blue-600 mr-1"></i>${emp.name} <span class="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">MST: ${emp.cardId || "---"}</span>`;
     }
   }
+
+  // Phân quyền hiển thị tab "Quản Lý Mua Vàng": chỉ hiện với nhân viên được Admin tích chọn
+  const tabGold = document.getElementById("tabBtnGold");
+  const targetEmpIdForGold = (currentAuthRole === "employee" && currentAuthEmpId) ? currentAuthEmpId : currentEmpId;
+  const activeEmpForGold = employeesList.find(e => e.id === targetEmpIdForGold);
+  const canUseGold = Boolean(activeEmpForGold && activeEmpForGold.allowGold);
+  if (tabGold) {
+    if (canUseGold) {
+      tabGold.classList.remove("hidden");
+    } else {
+      tabGold.classList.add("hidden");
+      if (currentView === "gold") {
+        document.getElementById("tabBtnUnified")?.click();
+      }
+    }
+  }
 }
 
 function setAuthRole(role, empId = null) {
@@ -1237,16 +1332,10 @@ function logoutAuth() {
 }
 
 function checkAuthentication() {
-  // 1. Kiểm tra tham số trên URL (VD: ?card=1028 hoặc ?name=Thinh&card=1028 hoặc ?admin=0838)
+  // 1. Kiểm tra tham số nhân viên trên URL (đã vô hiệu hóa ?admin= để bảo mật tài khoản Admin)
   const urlParams = new URLSearchParams(window.location.search);
   const paramCard = urlParams.get("card");
   const paramName = urlParams.get("name");
-  const paramAdmin = urlParams.get("admin");
-
-  if (paramAdmin && paramAdmin === adminPassword) {
-    setAuthRole("admin");
-    return;
-  }
 
   if (paramCard) {
     const matched = employeesList.find(e => {
@@ -1260,12 +1349,19 @@ function checkAuthentication() {
     }
   }
 
-  // 2. Kiểm tra phiên đã đăng nhập trước đó trên trình duyệt này
+  // 2. Kiểm tra phiên đã đăng nhập trước đó trên trình duyệt này (Admin tự hết hạn sau 12 giờ)
   const savedRole = localStorage.getItem("app_auth_role");
   const savedEmpId = localStorage.getItem("app_auth_empid");
 
   if (savedRole === "admin") {
-    setAuthRole("admin");
+    const loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+    if (loginAt > 0 && (Date.now() - loginAt) < ADMIN_SESSION_TTL_MS) {
+      setAuthRole("admin");
+    } else {
+      localStorage.removeItem("app_auth_role");
+      localStorage.removeItem("app_admin_login_at");
+      showAuthModal();
+    }
   } else if (savedRole === "employee" && savedEmpId && employeesList.some(e => e.id === savedEmpId)) {
     setAuthRole("employee", savedEmpId);
   } else {
@@ -1338,19 +1434,136 @@ function setupAuthenticationControls() {
     });
   }
 
-  // Form đăng nhập Quản lý (Admin)
+  // Form đăng nhập Quản lý (Admin) - Mã hóa SHA-256, khóa theo từng IP trên Server & hỗ trợ Mã Khôi Phục
   if (formAdmin) {
-    formAdmin.addEventListener("submit", (e) => {
+    formAdmin.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const inputPass = (document.getElementById("loginAdminPassword")?.value || "").trim();
       const errBox = document.getElementById("loginAdminError");
+      const inputPass = (document.getElementById("loginAdminPassword")?.value || "").trim();
+      const inputHash = await hashAdminPassword(inputPass);
 
-      if (inputPass === adminPassword) {
+      // Nếu có Backend Server: kiểm tra & khóa theo từng IP trên Server
+      if (isBackendConnected) {
+        try {
+          const resp = await fetch(`${API_BASE}/api/auth/admin-login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pass_hash: inputHash })
+          });
+          if (resp.ok) {
+            localStorage.removeItem("app_admin_failed_attempts");
+            localStorage.removeItem("app_admin_lock_until");
+            localStorage.setItem("app_admin_login_at", String(Date.now()));
+            if (errBox) errBox.classList.add("hidden");
+            const pwdInput = document.getElementById("loginAdminPassword");
+            if (pwdInput) pwdInput.value = "";
+            setAuthRole("admin");
+            showToast("👑 Đã đăng nhập Quản Trị Viên thành công!");
+            return;
+          } else {
+            const errData = await resp.json().catch(() => ({}));
+            if (errBox) {
+              errBox.innerText = errData.detail || "Mật khẩu quản trị không chính xác!";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+        } catch (err) {
+          console.warn("Lỗi kiểm tra Admin qua server, chuyển sang kiểm tra cục bộ:", err);
+        }
+      }
+
+      const lockUntil = parseInt(localStorage.getItem("app_admin_lock_until") || "0", 10);
+      if (lockUntil > Date.now()) {
+        const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+        if (errBox) {
+          errBox.innerText = `Thiết bị này tạm khóa ${secs} giây! (Hoặc dùng Mã Khôi Phục bên dưới để mở ngay)`;
+          errBox.classList.remove("hidden");
+        }
+        return;
+      }
+
+      const expectedHash = getStoredAdminPassHash();
+      if (inputHash === expectedHash) {
+        localStorage.removeItem("app_admin_failed_attempts");
+        localStorage.removeItem("app_admin_lock_until");
+        localStorage.setItem("app_admin_login_at", String(Date.now()));
         if (errBox) errBox.classList.add("hidden");
+        const pwdInput = document.getElementById("loginAdminPassword");
+        if (pwdInput) pwdInput.value = "";
         setAuthRole("admin");
         showToast("👑 Đã đăng nhập Quản Trị Viên thành công!");
       } else {
+        const fails = parseInt(localStorage.getItem("app_admin_failed_attempts") || "0", 10) + 1;
+        localStorage.setItem("app_admin_failed_attempts", String(fails));
+        if (fails >= 5) {
+          localStorage.setItem("app_admin_lock_until", String(Date.now() + 60000));
+          localStorage.setItem("app_admin_failed_attempts", "0");
+          if (errBox) errBox.innerText = "Nhập sai 5 lần liên tiếp! Tạm khóa thiết bị này 60 giây (Có thể dùng Mã Khôi Phục).";
+        } else if (errBox) {
+          errBox.innerText = `Mật khẩu không đúng! (Còn ${5 - fails} lần thử trước khi tạm khóa)`;
+        }
         if (errBox) errBox.classList.remove("hidden");
+      }
+    });
+  }
+
+  // Mở khóa khẩn cấp bằng Mã Khôi Phục (Recovery Key)
+  const btnToggleRec = document.getElementById("btnToggleRecoveryLogin");
+  const recBox = document.getElementById("recoveryLoginBox");
+  if (btnToggleRec && recBox) {
+    btnToggleRec.addEventListener("click", () => recBox.classList.toggle("hidden"));
+  }
+  const btnSubmitRec = document.getElementById("btnSubmitRecoveryLogin");
+  if (btnSubmitRec) {
+    btnSubmitRec.addEventListener("click", async () => {
+      const errBox = document.getElementById("loginAdminError");
+      const rawKey = (document.getElementById("loginAdminRecoveryKey")?.value || "").trim();
+      if (!rawKey) return;
+      const exactHash = await hashAdminPassword(rawKey);
+      const upperHash = await hashAdminPassword(rawKey.toUpperCase());
+      const expectedRecHash = getStoredAdminRecoveryHash();
+
+      let ok = false;
+      let usedTempRecovery = false;
+      if (exactHash === FIXED_ADMIN_PASSKEY_HASH) {
+        ok = true;
+      } else if (expectedRecHash && (exactHash === expectedRecHash || upperHash === expectedRecHash)) {
+        ok = true;
+        usedTempRecovery = true;
+      }
+
+      if (isBackendConnected) {
+        try {
+          const resp = await fetch(`${API_BASE}/api/auth/admin-login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pass_hash: "", recovery_hash: ok ? exactHash : upperHash })
+          });
+          if (resp.ok) {
+            const d = await resp.json().catch(() => ({}));
+            ok = true;
+            if (d.consumed_temp_recovery) usedTempRecovery = true;
+          }
+        } catch (e) {}
+      }
+
+      if (ok) {
+        localStorage.removeItem("app_admin_failed_attempts");
+        localStorage.removeItem("app_admin_lock_until");
+        localStorage.setItem("app_admin_login_at", String(Date.now()));
+        if (usedTempRecovery) {
+          localStorage.removeItem("app_admin_recovery_hash");
+          pushToFirebase(true);
+        }
+        if (errBox) errBox.classList.add("hidden");
+        setAuthRole("admin");
+        showToast(usedTempRecovery
+          ? "🔓 Đã mở khóa bằng Mã Tạm Thời (chỉ dùng 1 lần, mã này đã tự hủy)!"
+          : "🔓 Đã mở khóa khẩn cấp bằng Mã Cố Định!");
+      } else if (errBox) {
+        errBox.innerText = "Mã Khôi Phục không đúng hoặc chưa được tạo trong mục Đổi MK!";
+        errBox.classList.remove("hidden");
       }
     });
   }
@@ -3789,21 +4002,43 @@ document.getElementById("btnQuickClearAll").addEventListener("click", () => {
 // Tab Switching
 document.getElementById("tabBtnUnified").addEventListener("click", () => {
   currentView = "unified";
-  document.getElementById("tabBtnUnified").className = "py-2.5 px-4 border-b-2 font-bold text-sm transition flex items-center gap-2 border-blue-600 text-blue-600";
-  document.getElementById("tabBtnYearSummary").className = "py-2.5 px-4 border-b-2 font-bold text-sm transition flex items-center gap-2 border-transparent text-slate-500 hover:text-slate-800";
+  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
+  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  const tabGold = document.getElementById("tabBtnGold");
+  if (tabGold) tabGold.classList.remove("border-amber-500", "text-amber-700");
   document.getElementById("viewUnified").classList.remove("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
+  document.getElementById("viewGold")?.classList.add("hidden");
 });
 
 document.getElementById("tabBtnYearSummary").addEventListener("click", () => {
   saveCurrentMonthInputsToConfigStore();
   flushAutoSave();
   currentView = "summary";
-  document.getElementById("tabBtnYearSummary").className = "py-2.5 px-4 border-b-2 font-bold text-sm transition flex items-center gap-2 border-blue-600 text-blue-600";
-  document.getElementById("tabBtnUnified").className = "py-2.5 px-4 border-b-2 font-bold text-sm transition flex items-center gap-2 border-transparent text-slate-500 hover:text-slate-800";
+  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
+  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  const tabGold = document.getElementById("tabBtnGold");
+  if (tabGold) tabGold.classList.remove("border-amber-500", "text-amber-700");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.remove("hidden");
+  document.getElementById("viewGold")?.classList.add("hidden");
   renderYearSummary();
+});
+
+document.getElementById("tabBtnGold")?.addEventListener("click", () => {
+  saveCurrentMonthInputsToConfigStore();
+  flushAutoSave();
+  currentView = "gold";
+  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  const tabGold = document.getElementById("tabBtnGold");
+  if (tabGold) tabGold.classList.add("border-amber-500", "text-amber-700");
+  document.getElementById("viewUnified").classList.add("hidden");
+  document.getElementById("viewYearSummary").classList.add("hidden");
+  document.getElementById("viewGold")?.classList.remove("hidden");
+  if (typeof window.GoldApp !== "undefined") {
+    window.GoldApp.init();
+  }
 });
 
 // Month & Year changes
@@ -4625,7 +4860,9 @@ async function pushToFirebase(silent = false) {
       currentYear: currentYear,
       currentEmpId: currentEmpId,
       employees: employeesList,
-      employeesData: employeesDataStore
+      employeesData: employeesDataStore,
+      adminPassHash: getStoredAdminPassHash(),
+      adminRecoveryHash: getStoredAdminRecoveryHash()
     };
 
     const resp = await fetch(FIREBASE_DB_URL, {
@@ -4658,6 +4895,16 @@ async function pullFromFirebase(silent = false) {
       await pushToFirebase(true);
       updateCloudBadge(true, "Firebase Realtime (Đồng bộ tức thì)");
       return true;
+    }
+
+    if (data.adminPassHash && typeof data.adminPassHash === "string") {
+      try { localStorage.setItem("app_admin_pass_hash", data.adminPassHash); } catch (e) {}
+    }
+    if (typeof data.adminRecoveryHash === "string") {
+      try {
+        if (data.adminRecoveryHash) localStorage.setItem("app_admin_recovery_hash", data.adminRecoveryHash);
+        else localStorage.removeItem("app_admin_recovery_hash");
+      } catch (e) {}
     }
 
     // 1. Đồng bộ danh sách nhân viên
@@ -4755,6 +5002,15 @@ function listenFirebaseRealtime() {
           const myLastPush = parseInt(localStorage.getItem("firebase_last_push_time") || "0");
           // Nếu thay đổi đến từ thiết bị khác (chênh lệch thời gian trên 1500ms)
           if (cloud.updatedAt && Math.abs(cloud.updatedAt - myLastPush) > 1500) {
+            if (cloud.adminPassHash && typeof cloud.adminPassHash === "string") {
+              try { localStorage.setItem("app_admin_pass_hash", cloud.adminPassHash); } catch (e) {}
+            }
+            if (typeof cloud.adminRecoveryHash === "string") {
+              try {
+                if (cloud.adminRecoveryHash) localStorage.setItem("app_admin_recovery_hash", cloud.adminRecoveryHash);
+                else localStorage.removeItem("app_admin_recovery_hash");
+              } catch (e) {}
+            }
             if (cloud.employees && Array.isArray(cloud.employees) && cloud.employees.length > 0) {
               employeesList = cloud.employees;
               employeesList.forEach(emp => {
@@ -4983,11 +5239,188 @@ function startRealtimeMonthSync() {
   window.addEventListener("focus", checkRollover);
 }
 
+function setupGoldPermissionControls() {
+  const modal = document.getElementById("modalGoldPerm");
+  const listEl = document.getElementById("goldPermList");
+  const btnOpen = document.getElementById("btnGoldPermModal");
+  const btnClose = document.getElementById("btnCloseGoldPerm");
+  const btnCancel = document.getElementById("btnCancelGoldPerm");
+  const btnSave = document.getElementById("btnSaveGoldPerm");
+  if (!modal || !listEl || !btnOpen) return;
+
+  const closeModal = () => modal.classList.add("hidden");
+
+  btnOpen.addEventListener("click", () => {
+    if (currentAuthRole !== "admin") return;
+    listEl.innerHTML = employeesList.map(emp => `
+      <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-amber-50">
+        <div>
+          <div class="font-bold text-slate-800">${emp.name}</div>
+          <div class="text-[11px] text-slate-500">MST: ${emp.cardId || "---"} • ${emp.dept || ""}</div>
+        </div>
+        <input type="checkbox" class="gold-perm-chk w-4 h-4 accent-amber-600" data-emp-id="${emp.id}" ${emp.allowGold ? "checked" : ""}>
+      </label>
+    `).join("");
+    modal.classList.remove("hidden");
+  });
+
+  if (btnClose) btnClose.addEventListener("click", closeModal);
+  if (btnCancel) btnCancel.addEventListener("click", closeModal);
+  if (btnSave) {
+    btnSave.addEventListener("click", () => {
+      listEl.querySelectorAll(".gold-perm-chk").forEach(chk => {
+        const id = chk.getAttribute("data-emp-id");
+        const emp = employeesList.find(e => e.id === id);
+        if (emp) emp.allowGold = chk.checked;
+      });
+      try {
+        localStorage.setItem("app_employees_list", JSON.stringify(employeesList));
+      } catch (e) {}
+      applyAuthUI();
+      triggerFirebaseAutoSync();
+      closeModal();
+      showToast("✅ Đã cập nhật phân quyền Quản Lý Mua Vàng!");
+    });
+  }
+}
+
+function setupAdminSecurityControls() {
+  const modal = document.getElementById("modalAdminSecurity");
+  const btnOpen = document.getElementById("btnAdminSecurityModal");
+  const btnClose = document.getElementById("btnCloseAdminSec");
+  const btnCancel = document.getElementById("btnCancelAdminSec");
+  const form = document.getElementById("formAdminSecurity");
+  const errEl = document.getElementById("secPassError");
+  if (!modal || !btnOpen || !form) return;
+
+  const closeModal = () => {
+    modal.classList.add("hidden");
+    form.reset();
+    if (errEl) errEl.classList.add("hidden");
+  };
+
+  btnOpen.addEventListener("click", () => {
+    if (currentAuthRole !== "admin") return;
+    if (errEl) errEl.classList.add("hidden");
+    modal.classList.remove("hidden");
+  });
+  if (btnClose) btnClose.addEventListener("click", closeModal);
+  if (btnCancel) btnCancel.addEventListener("click", closeModal);
+
+  const btnGenRec = document.getElementById("btnGenRecoveryKey");
+  const recDisplayBox = document.getElementById("secRecoveryBox");
+  if (btnGenRec && recDisplayBox) {
+    btnGenRec.addEventListener("click", async () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      const code = `BC-${seg()}-${seg()}`;
+      const recHash = await hashAdminPassword(code);
+      localStorage.setItem("app_admin_recovery_hash", recHash);
+      if (isBackendConnected) {
+        try {
+          await fetch(`${API_BASE}/api/auth/admin-change-pass`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ current_hash: getStoredAdminPassHash(), new_hash: getStoredAdminPassHash(), recovery_hash: recHash })
+          });
+        } catch (e) {}
+      }
+      await pushToFirebase(true);
+      recDisplayBox.innerText = `Hãy lưu lại mã này (chỉ hiện 1 lần): ${code}`;
+      recDisplayBox.classList.remove("hidden");
+      showToast("🔑 Đã tạo Mã Khôi Phục Khẩn Cấp mới!");
+    });
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cur = document.getElementById("secCurrentPass")?.value.trim() || "";
+    const nw = document.getElementById("secNewPass")?.value.trim() || "";
+    const cf = document.getElementById("secConfirmPass")?.value.trim() || "";
+
+    const showErr = (msg) => {
+      if (errEl) {
+        errEl.innerText = msg;
+        errEl.classList.remove("hidden");
+      }
+    };
+
+    const curHash = await hashAdminPassword(cur);
+    const curUpperHash = await hashAdminPassword(cur.toUpperCase());
+    const storedPassHash = getStoredAdminPassHash();
+    const storedRecHash = getStoredAdminRecoveryHash();
+    const isFixedKey = (curHash === FIXED_ADMIN_PASSKEY_HASH);
+    const isTempRec = Boolean(storedRecHash && (curHash === storedRecHash || curUpperHash === storedRecHash));
+    const isAuthorized = (curHash === storedPassHash) || isFixedKey || isTempRec;
+
+    if (!isAuthorized) {
+      showErr("Mật khẩu hiện tại hoặc Mã Khôi Phục không chính xác!");
+      return;
+    }
+    if (nw.length < 6) {
+      showErr("Mật khẩu mới phải có ít nhất 6 ký tự!");
+      return;
+    }
+    if (nw !== cf) {
+      showErr("Mật khẩu xác nhận không khớp!");
+      return;
+    }
+
+    const newHash = await hashAdminPassword(nw);
+    localStorage.setItem("app_admin_pass_hash", newHash);
+    localStorage.setItem("app_admin_login_at", String(Date.now()));
+    if (isTempRec) {
+      localStorage.removeItem("app_admin_recovery_hash");
+    }
+    if (isBackendConnected) {
+      try {
+        await fetch(`${API_BASE}/api/auth/admin-change-pass`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ current_hash: isTempRec ? storedRecHash : curHash, new_hash: newHash, recovery_hash: isTempRec ? "" : (getStoredAdminRecoveryHash() || null) })
+        });
+      } catch (e) {}
+    }
+    await pushToFirebase(true);
+    closeModal();
+    showToast("🔐 Đã cập nhật mật khẩu Admin bảo mật (SHA-256) và đồng bộ Cloud!");
+  });
+}
+
+function setupAntiInspectProtection() {
+  document.addEventListener("contextmenu", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    e.preventDefault();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const key = (e.key || "").toUpperCase();
+    const ctrlOrMeta = e.ctrlKey || e.metaKey;
+    const isF12 = (e.key === "F12" || e.keyCode === 123);
+    const isDevToolsShortcut = ctrlOrMeta && e.shiftKey && ["I", "J", "C", "K"].includes(key);
+    const isMacDevTools = e.metaKey && e.altKey && ["I", "J", "C"].includes(key);
+    const isViewSource = ctrlOrMeta && key === "U";
+
+    if (isF12 || isDevToolsShortcut || isMacDevTools || isViewSource) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof showToast === "function") {
+        showToast("🔒 Chức năng kiểm tra mã nguồn (F12) đã bị vô hiệu hóa để bảo mật!", "error");
+      }
+      return false;
+    }
+  }, true);
+}
+
 // Khởi chạy khi tải trang
 window.addEventListener("DOMContentLoaded", async () => {
+  setupAntiInspectProtection();
   syncMonthYearUI();
   initEmployees();
   setupEmployeeEventListeners();
+  setupGoldPermissionControls();
+  setupAdminSecurityControls();
   setupMobileResponsiveControls();
   setupAuthenticationControls();
   checkAuthentication();

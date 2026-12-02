@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- SheetJS (xlsx) for direct Excel export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Chart.js for Gold Portfolio Charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
 
@@ -329,6 +331,11 @@
         <i class="fa-solid fa-chart-pie text-emerald-600"></i>
         <span>Thống Kê 12 Tháng</span>
       </button>
+      <button id="tabBtnGold"
+        class="hidden py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-amber-600 hover:text-amber-700 whitespace-nowrap">
+        <i class="fa-solid fa-coins text-amber-500"></i>
+        <span>Quản Lý Mua Vàng</span>
+      </button>
     </div>
   </header>
 
@@ -368,6 +375,12 @@
               </button>
               <button type="button" onclick="resetAllDataFactory()" class="px-1.5 sm:px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Xóa toàn bộ hệ thống (tất cả nhân viên, chấm công, phiếu lương) để bắt đầu lại từ đầu">
                 <i class="fa-solid fa-rotate-left"></i> <span class="hidden sm:inline">Reset All</span>
+              </button>
+              <button type="button" id="btnGoldPermModal" class="px-1.5 sm:px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Admin tích chọn nhân viên được phép dùng Quản Lý Mua Vàng">
+                <i class="fa-solid fa-coins"></i> <span class="hidden sm:inline">Quyền Vàng</span>
+              </button>
+              <button type="button" id="btnAdminSecurityModal" class="px-1.5 sm:px-2 py-0.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Bảo mật & Đổi mật khẩu Admin">
+                <i class="fa-solid fa-shield-halved"></i> <span class="hidden sm:inline">Đổi MK</span>
               </button>
             </div>
           </div>
@@ -1515,7 +1528,74 @@
 
     </div>
 
+    <!-- ======================================================== -->
+    <!-- VIEW 3: QUẢN LÝ MUA VÀNG CÁ NHÂN (PHÂN QUYỀN THEO USER) -->
+    <!-- ======================================================== -->
+    <div id="viewGold" class="hidden"></div>
+
   </main>
+
+  <!-- MODAL BẢO MẬT & ĐỔI MẬT KHẨU ADMIN -->
+  <div id="modalAdminSecurity" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+      <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-amber-400"></i> Bảo mật tài khoản Admin
+        </h3>
+        <button type="button" id="btnCloseAdminSec" class="text-white/80 hover:text-white text-lg">&times;</button>
+      </div>
+      <form id="formAdminSecurity" class="p-4 space-y-3 text-xs">
+        <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+          Mật khẩu được mã hóa SHA-256 và đồng bộ bảo mật qua Cloud. Phiên Admin tự khóa sau 12 giờ không đăng nhập lại.
+        </div>
+        <label class="block">
+          <span class="font-semibold text-slate-700 block mb-1">Mật khẩu Admin hiện tại (hoặc Mã Khôi Phục cố định) *</span>
+          <input type="password" id="secCurrentPass" required placeholder="Nhập MK hiện tại hoặc mã khôi phục..." class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-slate-700">
+        </label>
+        <label class="block">
+          <span class="font-semibold text-slate-700 block mb-1">Mật khẩu mới (tối thiểu 6 ký tự) *</span>
+          <input type="password" id="secNewPass" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-slate-700">
+        </label>
+        <label class="block">
+          <span class="font-semibold text-slate-700 block mb-1">Nhập lại mật khẩu mới *</span>
+          <input type="password" id="secConfirmPass" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-slate-700">
+        </label>
+        <div id="secPassError" class="hidden text-rose-600 font-semibold"></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800"><i class="fa-solid fa-life-ring text-amber-600 mr-1"></i> Mã Khôi Phục Khẩn Cấp (Recovery Key)</span>
+            <button type="button" id="btnGenRecoveryKey" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]">Tạo mã mới</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Dùng để mở khóa ngay lập tức nếu thiết bị bị khóa 60s hoặc quên mật khẩu Admin.</p>
+          <div id="secRecoveryBox" class="hidden p-2 rounded bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-center select-all"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnCancelAdminSec" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold">Đóng</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold">Cập nhật mật khẩu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PHÂN QUYỀN QUẢN LÝ MUA VÀNG (CHỈ ADMIN) -->
+  <div id="modalGoldPerm" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+      <div class="bg-gradient-to-r from-amber-500 to-yellow-600 text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-coins"></i> Phân quyền: Quản Lý Mua Vàng Cá Nhân
+        </h3>
+        <button type="button" id="btnCloseGoldPerm" class="text-white/80 hover:text-white text-lg">&times;</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-600">Tích chọn nhân viên được phép hiển thị và sử dụng form <b>Quản Lý Mua Vàng Cá Nhân</b>:</p>
+        <div id="goldPermList" class="max-h-64 overflow-y-auto space-y-2 border border-slate-200 rounded-lg p-2.5 bg-slate-50"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnCancelGoldPerm" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold">Đóng</button>
+          <button type="button" id="btnSaveGoldPerm" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">Lưu phân quyền</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- FOOTER -->
   <footer class="no-print max-w-[1750px] w-full mx-auto mt-4 text-center text-xs text-slate-500 py-2">
@@ -1844,7 +1924,18 @@
           <i class="fa-solid fa-unlock-keyhole"></i> Đăng Nhập Quản Trị
         </button>
 
-       
+        <div class="pt-2 border-t border-slate-200 text-center">
+          <button type="button" id="btnToggleRecoveryLogin" class="text-[11px] text-amber-700 hover:underline font-semibold">
+            Bị khóa 60s hoặc quên mật khẩu? Mở khóa bằng Mã Khôi Phục
+          </button>
+          <div id="recoveryLoginBox" class="hidden mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2 text-left">
+            <label class="block font-bold text-amber-900 text-[11px]">Nhập Mã Khôi Phục Khẩn Cấp (VD: BC-XXXX-XXXX):</label>
+            <div class="flex gap-1.5">
+              <input type="text" id="loginAdminRecoveryKey" placeholder="Nhập mã tự động ..." class="flex-1 px-2.5 py-1.5 border border-amber-300 rounded font-mono text-xs bg-white">
+              <button type="button" id="btnSubmitRecoveryLogin" class="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">Mở khóa</button>
+            </div>
+          </div>
+        </div>
       </form>
     </div>
   </div>
@@ -1853,7 +1944,11 @@
   <div id="toastContainer" class="fixed bottom-14 xl:bottom-5 right-3 xl:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- SCRIPT (Thêm version để chống kẹt cache trình duyệt khi deploy) -->
-  <script src="app.js?v=20261201_today_highlight"></script>
+  <script src="gold/gold-utils.js?v=20261202_pnj_price"></script>
+  <script src="gold/gold-store.js?v=20261202_pnj_price"></script>
+  <script src="gold/gold-charts.js?v=20261202_pnj_price"></script>
+  <script src="gold/gold-app.js?v=20261202_tx_detail_modal"></script>
+  <script src="app.js?v=20261202_security_audit_v2"></script>
 </body>
 
 </html>

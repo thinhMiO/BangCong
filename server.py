@@ -1,11 +1,12 @@
 import os
 import sqlite3
 import json
+import time
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -688,9 +689,114 @@ def export_backup():
         "salary_config": cfg_rows
     }
 
+# ----------------- ADMIN PER-IP RATE LIMITING & AUTH -----------------
+DEFAULT_ADMIN_PASS_HASH = "69729b61f6f47e29c2a99fa003d960fdc843404b3578a9cb8a8d79d2a293d913"
+FIXED_ADMIN_PASSKEY_HASH = "94bcc0cd36707a16c6f8a3e090ed4cfa75fe252daad7ee604f9e4912bee9703d"
+ADMIN_IP_ATTEMPTS: Dict[str, Dict[str, Any]] = {}
+
+def get_client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "").strip()
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+class AdminLoginRequest(BaseModel):
+    pass_hash: str
+    recovery_hash: Optional[str] = None
+
+class AdminChangePassRequest(BaseModel):
+    current_hash: str
+    new_hash: str
+    recovery_hash: Optional[str] = None
+
+@app.post("/api/auth/admin-login")
+def admin_login_check(payload: AdminLoginRequest, request: Request):
+    ip = get_client_ip(request)
+    now = time.time()
+    rec = ADMIN_IP_ATTEMPTS.get(ip, {"fails": 0, "lock_until": 0.0})
+
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT value FROM app_settings WHERE key = 'admin_pass_hash'")
+        row = cur.fetchone()
+        expected_hash = row["value"] if row else DEFAULT_ADMIN_PASS_HASH
+
+        cur.execute("SELECT value FROM app_settings WHERE key = 'admin_recovery_hash'")
+        rec_row = cur.fetchone()
+        expected_rec_hash = rec_row["value"] if rec_row else ""
+
+    # Cho phép mở khóa khẩn cấp bằng mã tự động (dùng 1 lần rồi hủy) hoặc mã thủ công cố định (vĩnh viễn)
+    if payload.recovery_hash:
+        if payload.recovery_hash == FIXED_ADMIN_PASSKEY_HASH:
+            ADMIN_IP_ATTEMPTS.pop(ip, None)
+            return {"success": True, "unlocked_by_recovery": True, "consumed_temp_recovery": False, "ip": ip}
+        if expected_rec_hash and payload.recovery_hash == expected_rec_hash:
+            ADMIN_IP_ATTEMPTS.pop(ip, None)
+            with get_db() as conn:
+                conn.execute("DELETE FROM app_settings WHERE key = 'admin_recovery_hash'")
+                conn.commit()
+            return {"success": True, "unlocked_by_recovery": True, "consumed_temp_recovery": True, "ip": ip}
+
+    if rec["lock_until"] > now:
+        retry_after = int(rec["lock_until"] - now) + 1
+        raise HTTPException(
+            status_code=429,
+            detail=f"IP {ip} tạm khóa {retry_after} giây do nhập sai nhiều lần (không ảnh hưởng thiết bị khác)."
+        )
+
+    if payload.pass_hash == expected_hash:
+        ADMIN_IP_ATTEMPTS.pop(ip, None)
+        return {"success": True, "ip": ip}
+
+    fails = rec["fails"] + 1
+    if fails >= 5:
+        ADMIN_IP_ATTEMPTS[ip] = {"fails": 0, "lock_until": now + 60.0}
+        raise HTTPException(
+            status_code=429,
+            detail=f"IP {ip} nhập sai 5 lần liên tiếp! Tạm khóa IP này 60 giây."
+        )
+
+    ADMIN_IP_ATTEMPTS[ip] = {"fails": fails, "lock_until": 0.0}
+    raise HTTPException(
+        status_code=401,
+        detail=f"Mật khẩu không đúng! (IP {ip} còn {5 - fails} lần thử)"
+    )
+
+@app.post("/api/auth/admin-change-pass")
+def admin_change_password(payload: AdminChangePassRequest):
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT value FROM app_settings WHERE key = 'admin_pass_hash'")
+        row = cur.fetchone()
+        expected_hash = row["value"] if row else DEFAULT_ADMIN_PASS_HASH
+
+        cur.execute("SELECT value FROM app_settings WHERE key = 'admin_recovery_hash'")
+        rec_row = cur.fetchone()
+        expected_rec_hash = rec_row["value"] if rec_row else ""
+
+        if payload.current_hash not in (expected_hash, FIXED_ADMIN_PASSKEY_HASH, expected_rec_hash):
+            raise HTTPException(status_code=401, detail="Mật khẩu hiện tại hoặc Mã Khôi Phục không đúng!")
+
+        cur.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('admin_pass_hash', ?)",
+            (payload.new_hash,)
+        )
+        if expected_rec_hash and payload.current_hash == expected_rec_hash:
+            cur.execute("DELETE FROM app_settings WHERE key = 'admin_recovery_hash'")
+        elif payload.recovery_hash:
+            cur.execute(
+                "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('admin_recovery_hash', ?)",
+                (payload.recovery_hash,)
+            )
+        conn.commit()
+    return {"success": True}
+
 # ----------------- STATIC FRONTEND SERVING -----------------
 # Serve current directory static files so frontend and backend run seamlessly on same port
 app.mount("/static", StaticFiles(directory=os.path.dirname(__file__)), name="static")
+gold_dir = os.path.join(os.path.dirname(__file__), "gold")
+if os.path.isdir(gold_dir):
+    app.mount("/gold", StaticFiles(directory=gold_dir), name="gold")
 
 @app.get("/")
 def read_root():
