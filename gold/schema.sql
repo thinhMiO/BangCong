@@ -1,0 +1,154 @@
+-- =====================================================================
+-- SQL SERVER SCHEMA: HỆ THỐNG QUẢN LÝ MUA VÀNG CÁ NHÂN
+-- Tách biệt rõ ràng 13 bảng có khóa ngoại (Relational Schema)
+-- =====================================================================
+
+CREATE TABLE Users (
+    UserId NVARCHAR(64) PRIMARY KEY,
+    FullName NVARCHAR(150) NOT NULL,
+    CardId NVARCHAR(50) NULL,
+    PasswordHash NVARCHAR(256) NULL,
+    Role NVARCHAR(20) NOT NULL DEFAULT 'employee', -- 'admin' | 'employee'
+    AllowGold BIT NOT NULL DEFAULT 0,             -- Admin bật/tắt quyền dùng form Mua Vàng
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE GoldTypes (
+    GoldTypeId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    Name NVARCHAR(120) NOT NULL,
+    Purity NVARCHAR(30) NOT NULL DEFAULT '99.99%',
+    DefaultBrand NVARCHAR(100) NULL,
+    Note NVARCHAR(500) NULL
+);
+
+CREATE TABLE Stores (
+    StoreId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    Name NVARCHAR(150) NOT NULL,
+    Address NVARCHAR(300) NULL,
+    Phone NVARCHAR(50) NULL,
+    Website NVARCHAR(250) NULL,
+    Note NVARCHAR(500) NULL
+);
+
+CREATE TABLE GoldTransactions (
+    TransactionId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    GoldTypeId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES GoldTypes(GoldTypeId),
+    StoreId NVARCHAR(64) NULL FOREIGN KEY REFERENCES Stores(StoreId),
+    BuyDate DATE NOT NULL,
+    BuyTime TIME NULL,
+    Brand NVARCHAR(100) NULL,
+    Weight DECIMAL(18, 6) NOT NULL,
+    Unit NVARCHAR(20) NOT NULL,           -- 'luong' | 'cay' | 'chi' | 'phan' | 'gram'
+    WeightInChi DECIMAL(18, 6) NOT NULL,  -- Quy đổi chuẩn về chỉ, không làm tròn sớm
+    Purity NVARCHAR(30) NOT NULL DEFAULT '99.99%',
+    PricePerChi DECIMAL(18, 2) NOT NULL,
+    GoldAmount DECIMAL(18, 2) NOT NULL,
+    Fee DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    OtherCost DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    TotalPaid DECIMAL(18, 2) NOT NULL,
+    StoreName NVARCHAR(150) NULL,
+    StoreAddress NVARCHAR(300) NULL,
+    PaymentMethod NVARCHAR(80) NULL,
+    InvoiceCode NVARCHAR(100) NULL,
+    Note NVARCHAR(1000) NULL,
+    IsDemo BIT NOT NULL DEFAULT 0,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE GoldHoldings (
+    HoldingId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    GoldTypeId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES GoldTypes(GoldTypeId),
+    TotalChi DECIMAL(18, 6) NOT NULL DEFAULT 0,
+    TotalCapital DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    AvgCostPerChi DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    UpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE GoldPrices (
+    PriceId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    GoldTypeId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES GoldTypes(GoldTypeId),
+    BuyPricePerChi DECIMAL(18, 2) NOT NULL,
+    SellPricePerChi DECIMAL(18, 2) NOT NULL,
+    Unit NVARCHAR(20) NOT NULL DEFAULT 'chi',
+    Source NVARCHAR(150) NULL,
+    Note NVARCHAR(500) NULL,
+    UpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE GoldPriceHistory (
+    HistoryId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    GoldTypeId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES GoldTypes(GoldTypeId),
+    BuyPricePerChi DECIMAL(18, 2) NOT NULL,
+    SellPricePerChi DECIMAL(18, 2) NOT NULL,
+    Source NVARCHAR(150) NULL,
+    Note NVARCHAR(500) NULL,
+    RecordedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE Invoices (
+    InvoiceId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    TransactionId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES GoldTransactions(TransactionId),
+    InvoiceCode NVARCHAR(100) NULL,
+    InvoiceDate DATE NULL,
+    StoreName NVARCHAR(150) NULL,
+    FileName NVARCHAR(255) NOT NULL,
+    FileType NVARCHAR(100) NOT NULL,
+    FileDataUrl NVARCHAR(MAX) NOT NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE Goals (
+    GoalId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    Title NVARCHAR(200) NOT NULL,
+    TargetAmount DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    TargetChi DECIMAL(18, 4) NOT NULL DEFAULT 0,
+    Deadline DATE NULL,
+    MonthlySaving DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    Note NVARCHAR(500) NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE Savings (
+    SavingId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    DepositDate DATE NOT NULL,
+    Amount DECIMAL(18, 2) NOT NULL,
+    Source NVARCHAR(150) NULL,
+    Bank NVARCHAR(150) NULL,
+    TermMonths INT NOT NULL DEFAULT 1,
+    MaturityDate DATE NULL,
+    InterestAmount DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    Status NVARCHAR(50) NOT NULL DEFAULT N'Đang gửi',
+    Note NVARCHAR(500) NULL
+);
+
+CREATE TABLE Settings (
+    SettingId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    PLMode NVARCHAR(10) NOT NULL DEFAULT 'buy', -- 'buy' | 'sell'
+    Theme NVARCHAR(10) NOT NULL DEFAULT 'light' -- 'light' | 'dark'
+);
+
+CREATE TABLE BackupLogs (
+    BackupId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    ActionType NVARCHAR(30) NOT NULL, -- 'EXPORT_JSON' | 'EXPORT_CSV' | 'EXPORT_XLSX' | 'RESTORE_JSON'
+    RecordCount INT NOT NULL DEFAULT 0,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE AuditLogs (
+    AuditId NVARCHAR(64) PRIMARY KEY,
+    UserId NVARCHAR(64) NOT NULL FOREIGN KEY REFERENCES Users(UserId),
+    Action NVARCHAR(120) NOT NULL,
+    Detail NVARCHAR(500) NULL,
+    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
