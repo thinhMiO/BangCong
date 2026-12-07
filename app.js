@@ -1155,22 +1155,18 @@ function normalizeSearchStr(s) {
 }
 
 function renderLoginDatalist() {
+  // Bảo mật: không hiển thị gợi ý tên hay mã số thẻ nhân viên ở màn hình đăng nhập
   const dl = document.getElementById("loginEmpDatalist");
-  if (!dl) return;
-  dl.innerHTML = "";
-  employeesList.forEach(emp => {
-    const opt = document.createElement("option");
-    opt.value = emp.name;
-    dl.appendChild(opt);
-  });
+  if (dl) dl.innerHTML = "";
 }
 
 function showAuthModal() {
   const modal = document.getElementById("authModal");
   if (modal) modal.classList.remove("hidden");
-  renderLoginDatalist();
-  const empNameInput = document.getElementById("loginEmpName");
-  if (empNameInput) empNameInput.focus();
+  const empCardInput = document.getElementById("loginEmpCardId");
+  const adminPassInput = document.getElementById("loginAdminPassword");
+  if (empCardInput) { empCardInput.value = ""; empCardInput.focus(); }
+  if (adminPassInput) adminPassInput.value = "";
 }
 
 function hideAuthModal() {
@@ -1392,33 +1388,28 @@ function setupAuthenticationControls() {
     });
   }
 
-  // Form đăng nhập Nhân viên theo Tên & Mã số thẻ
+  // Form đăng nhập Nhân viên chỉ cần Mã số thẻ
   if (formEmp) {
     formEmp.addEventListener("submit", (e) => {
       e.preventDefault();
-      const inputName = (document.getElementById("loginEmpName")?.value || "").trim();
       const inputCard = (document.getElementById("loginEmpCardId")?.value || "").trim();
       const errBox = document.getElementById("loginEmpError");
       const errText = document.getElementById("loginEmpErrorText");
 
-      if (!inputName || !inputCard) {
+      if (!inputCard) {
         if (errBox) {
           errBox.classList.remove("hidden");
-          if (errText) errText.innerText = "Vui lòng nhập đầy đủ Họ tên và Mã số thẻ!";
+          if (errText) errText.innerText = "Vui lòng nhập Mã số thẻ!";
         }
         return;
       }
 
-      const normInputName = normalizeSearchStr(inputName);
       const normInputCard = inputCard.toLowerCase();
 
-      // Kiểm tra trong danh sách nhân viên
+      // Kiểm tra trong danh sách nhân viên theo Mã số thẻ
       const matched = employeesList.find(emp => {
-        const empNormName = normalizeSearchStr(emp.name);
         const empNormCard = (emp.cardId || "").toString().trim().toLowerCase();
-        const isNameMatch = empNormName === normInputName || empNormName.includes(normInputName) || normInputName.includes(empNormName);
-        const isCardMatch = empNormCard === normInputCard;
-        return isNameMatch && isCardMatch;
+        return empNormCard === normInputCard;
       });
 
       if (matched) {
@@ -1428,7 +1419,7 @@ function setupAuthenticationControls() {
       } else {
         if (errBox) {
           errBox.classList.remove("hidden");
-          if (errText) errText.innerText = "Họ tên hoặc Mã số thẻ không đúng. Vui lòng kiểm tra lại!";
+          if (errText) errText.innerText = "Mã số thẻ không đúng. Vui lòng kiểm tra lại!";
         }
       }
     });
