@@ -1161,12 +1161,7 @@ function renderLoginDatalist() {
 }
 
 function showAuthModal() {
-  const modal = document.getElementById("authModal");
-  if (modal) modal.classList.remove("hidden");
-  const empCardInput = document.getElementById("loginEmpCardId");
-  const adminPassInput = document.getElementById("loginAdminPassword");
-  if (empCardInput) { empCardInput.value = ""; empCardInput.focus(); }
-  if (adminPassInput) adminPassInput.value = "";
+  window.location.replace("login.html");
 }
 
 function hideAuthModal() {
@@ -1312,19 +1307,12 @@ function setAuthRole(role, empId = null) {
 function logoutAuth() {
   localStorage.removeItem("app_auth_role");
   localStorage.removeItem("app_auth_empid");
+  localStorage.removeItem("app_admin_login_at");
   currentAuthRole = null;
   currentAuthEmpId = null;
   window.currentAuthRole = null;
   window.currentAuthEmpId = null;
-
-  const loginEmpName = document.getElementById("loginEmpName");
-  const loginEmpCard = document.getElementById("loginEmpCardId");
-  const loginErr = document.getElementById("loginEmpError");
-  if (loginErr) loginErr.classList.add("hidden");
-  if (loginEmpName) loginEmpName.value = "";
-  if (loginEmpCard) loginEmpCard.value = "";
-
-  showAuthModal();
+  window.location.replace("login.html");
 }
 
 function checkAuthentication() {

@@ -8,6 +8,23 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>Bảng Chấm Công & Tính Lương Tự Động (Chọn Ca Thông Minh + Đầy Đủ Trợ Cấp)</title>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get("card")) return;
+        var role = localStorage.getItem("app_auth_role");
+        var empId = localStorage.getItem("app_auth_empid");
+        if (role === "admin") {
+          var loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+          if (loginAt > 0 && (Date.now() - loginAt) < (12 * 60 * 60 * 1000)) return;
+        } else if (role === "employee" && empId) {
+          return;
+        }
+        window.location.replace("login.html");
+      } catch (e) {}
+    })();
+  </script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -1850,93 +1867,6 @@
   </div>
 
   <!-- AUTHENTICATION / TRA CỨU MODAL (BẢO MẬT NHÂN VIÊN) -->
-  <div id="authModal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 hidden no-print">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden transform transition-all">
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 text-center relative">
-        <div class="w-12 h-12 mx-auto mb-2 rounded-full bg-white/10 flex items-center justify-center text-2xl">
-          <i class="fa-solid fa-id-card-clip"></i>
-        </div>
-        <h2 class="text-lg sm:text-xl font-bold tracking-tight">TRA CỨU BẢNG LƯƠNG & CHẤM CÔNG</h2>
-        <p class="text-xs text-blue-100 mt-1">Hệ thống phân quyền: Nhân viên của ai xem của người đó</p>
-      </div>
-
-      <!-- Tab Switcher (Nhân viên vs Quản lý) -->
-      <div class="flex border-b border-slate-200 bg-slate-50 text-xs sm:text-sm">
-        <button type="button" id="tabLoginEmployee"
-          class="flex-1 py-3 font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5 transition">
-          <i class="fa-solid fa-user"></i> Nhân viên tra cứu
-        </button>
-        <button type="button" id="tabLoginAdmin"
-          class="flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition">
-          <i class="fa-solid fa-shield-halved"></i> Quản lý (Admin)
-        </button>
-      </div>
-
-      <!-- FORM 1: NHÂN VIÊN TRA CỨU THEO MÃ SỐ THẺ -->
-      <form id="formLoginEmployee" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm">
-        <div id="loginEmpError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
-          <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
-          <span id="loginEmpErrorText">Mã số thẻ không đúng!</span>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">
-            <i class="fa-solid fa-credit-card text-blue-600"></i> Mã số thẻ: <span class="text-rose-500">*</span>
-          </label>
-          <input type="text" id="loginEmpCardId" name="emp_login_card_noauto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required placeholder="Nhập mã số thẻ..."
-            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono font-bold text-blue-700 text-base sm:text-sm outline-none shadow-2xs">
-          <p class="text-[11px] text-slate-500 mt-1 italic flex items-center gap-1">
-            <i class="fa-solid fa-shield text-slate-400"></i> Hệ thống tự động kiểm tra Mã số thẻ để hiển thị đúng tên và bảng của bạn.
-          </p>
-        </div>
-
-        <button type="submit"
-          class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
-          <i class="fa-solid fa-magnifying-glass"></i> Xem Bảng Chấm Công & Lương
-        </button>
-
-      </form>
-
-      <!-- FORM 2: QUẢN LÝ / ADMIN -->
-      <form id="formLoginAdmin" class="p-5 space-y-4 text-xs sm:text-sm hidden">
-        <div id="loginAdminError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
-          <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
-          <span>Mật khẩu quản trị không chính xác!</span>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">
-            <i class="fa-solid fa-key text-amber-600"></i> Mật khẩu Quản trị viên (Admin): <span class="text-rose-500">*</span>
-          </label>
-          <input type="password" id="loginAdminPassword" required placeholder="Nhập mật khẩu quản trị..."
-            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-medium text-base sm:text-sm outline-none shadow-2xs">
-          <p class="text-[11px] text-slate-500 mt-1 italic">
-            * Dành cho quản lý: xem tất cả nhân viên, thêm mới, sửa mã thẻ và cấu hình bảng lương.
-          </p>
-        </div>
-
-        <button type="submit"
-          class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
-          <i class="fa-solid fa-unlock-keyhole"></i> Đăng Nhập Quản Trị
-        </button>
-
-        <div class="pt-2 border-t border-slate-200 text-center">
-          <button type="button" id="btnToggleRecoveryLogin" class="text-[11px] text-amber-700 hover:underline font-semibold">
-            Bị khóa 60s hoặc quên mật khẩu? Mở khóa bằng Mã Khôi Phục
-          </button>
-          <div id="recoveryLoginBox" class="hidden mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2 text-left">
-            <label class="block font-bold text-amber-900 text-[11px]">Nhập Mã Khôi Phục Khẩn Cấp (VD: BC-XXXX-XXXX):</label>
-            <div class="flex gap-1.5">
-              <input type="text" id="loginAdminRecoveryKey" placeholder="Nhập mã tự động ..." class="flex-1 px-2.5 py-1.5 border border-amber-300 rounded font-mono text-base sm:text-xs bg-white">
-              <button type="button" id="btnSubmitRecoveryLogin" class="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">Mở khóa</button>
-            </div>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastContainer" class="fixed bottom-14 xl:bottom-5 right-3 xl:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -1945,7 +1875,7 @@
   <script src="gold/gold-store.js?v=20261202_pnj_price"></script>
   <script src="gold/gold-charts.js?v=20261202_pnj_price"></script>
   <script src="gold/gold-app.js?v=20261202_tx_detail_modal"></script>
-  <script src="app.js?v=20261207_card_only_login"></script>
+  <script src="app.js?v=20261209_separate_login"></script>
 </body>
 
 </html>

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Đăng Nhập Hệ Thống Chấm Công & Tính Lương</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+    body { font-family: 'Roboto', sans-serif; }
+    @media (max-width: 767px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-4">
+
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+    <!-- HEADER -->
+    <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-5 py-4 text-center">
+      <div class="w-12 h-12 rounded-full bg-white/15 mx-auto mb-2 flex items-center justify-center text-2xl shadow-inner">
+        <i class="fa-solid fa-user-shield"></i>
+      </div>
+      <h1 class="font-bold text-base md:text-lg uppercase tracking-wide">Đăng Nhập Hệ Thống</h1>
+      <p class="text-xs text-blue-100 mt-0.5">Bảng Chấm Công, Tính Lương & Quản Lý Tài Sản</p>
+    </div>
+
+    <!-- TABS -->
+    <div class="flex border-b border-slate-200 bg-slate-50 text-xs sm:text-sm">
+      <button type="button" id="tabLoginEmployee"
+        class="flex-1 py-3 font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5 transition">
+        <i class="fa-solid fa-user"></i> Nhân viên tra cứu
+      </button>
+      <button type="button" id="tabLoginAdmin"
+        class="flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition">
+        <i class="fa-solid fa-shield-halved"></i> Quản lý (Admin)
+      </button>
+    </div>
+
+    <!-- FORM 1: NHÂN VIÊN CHỈ NHẬP MÃ SỐ THẺ -->
+    <form id="formLoginEmployee" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm">
+      <div id="loginEmpError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
+        <span id="loginEmpErrorText">Mã số thẻ không đúng!</span>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">
+          <i class="fa-solid fa-credit-card text-blue-600"></i> Mã số thẻ: <span class="text-rose-500">*</span>
+        </label>
+        <input type="text" id="loginEmpCardId" name="emp_login_card_noauto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required placeholder="Nhập mã số thẻ..."
+          class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono font-bold text-blue-700 text-base sm:text-sm outline-none shadow-2xs">
+        <p class="text-[11px] text-slate-500 mt-1 italic flex items-center gap-1">
+          <i class="fa-solid fa-shield text-slate-400"></i> Hệ thống tự động kiểm tra Mã số thẻ để hiển thị đúng tên và bảng của bạn.
+        </p>
+      </div>
+
+      <button type="submit"
+        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
+        <i class="fa-solid fa-magnifying-glass"></i> Xem Bảng Chấm Công & Lương
+      </button>
+    </form>
+
+    <!-- FORM 2: QUẢN LÝ / ADMIN -->
+    <form id="formLoginAdmin" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm hidden">
+      <div id="loginAdminError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
+        <span id="loginAdminErrorText">Mật khẩu quản trị không chính xác!</span>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">
+          <i class="fa-solid fa-key text-amber-600"></i> Mật khẩu Quản trị viên (Admin): <span class="text-rose-500">*</span>
+        </label>
+        <input type="password" id="loginAdminPassword" required placeholder="Nhập mật khẩu quản trị..."
+          class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-medium text-base sm:text-sm outline-none shadow-2xs">
+        <p class="text-[11px] text-slate-500 mt-1 italic">
+          * Dành cho quản lý: xem tất cả nhân viên, thêm mới, sửa mã thẻ và cấu hình bảng lương.
+        </p>
+      </div>
+
+      <button type="submit"
+        class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
+        <i class="fa-solid fa-unlock-keyhole"></i> Đăng Nhập Quản Trị
+      </button>
+
+      <div class="pt-2 border-t border-slate-200 text-center">
+        <button type="button" id="btnToggleRecoveryLogin" class="text-[11px] text-amber-700 hover:underline font-semibold">
+          Bị khóa 60s hoặc quên mật khẩu? Mở khóa bằng Mã Khôi Phục
+        </button>
+        <div id="recoveryLoginBox" class="hidden mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2 text-left">
+          <label class="block font-bold text-amber-900 text-[11px]">Nhập Mã Khôi Phục Khẩn Cấp:</label>
+          <div class="flex gap-1.5">
+            <input type="text" id="loginAdminRecoveryKey" autocomplete="off" placeholder="Nhập mã tự động hoặc mã cố định..." class="flex-1 px-2.5 py-1.5 border border-amber-300 rounded font-mono text-base sm:text-xs bg-white">
+            <button type="button" id="btnSubmitRecoveryLogin" class="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">Mở khóa</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      const FIREBASE_DB_URL = "https://bangcong-463ae-default-rtdb.firebaseio.com/bangcong_data.json";
+      const ADMIN_PASS_SALT = "BangCong_Salt_2026:";
+      const DEFAULT_ADMIN_PASS_HASH = "69729b61f6f47e29c2a99fa003d960fdc843404b3578a9cb8a8d79d2a293d913";
+      const FIXED_ADMIN_PASSKEY_HASH = "94bcc0cd36707a16c6f8a3e090ed4cfa75fe252daad7ee604f9e4912bee9703d";
+      const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
+      // Chặn F12 / Ctrl+Shift+I / Ctrl+U / chuột phải ngoài ô nhập
+      document.addEventListener("contextmenu", (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        e.preventDefault();
+      });
+      document.addEventListener("keydown", (e) => {
+        const key = (e.key || "").toUpperCase();
+        const ctrlOrMeta = e.ctrlKey || e.metaKey;
+        if (
+          e.key === "F12" || e.keyCode === 123 ||
+          (ctrlOrMeta && e.shiftKey && ["I", "J", "C", "K"].includes(key)) ||
+          (e.metaKey && e.altKey && ["I", "J", "C"].includes(key)) ||
+          (ctrlOrMeta && key === "U")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      }, true);
+
+      function sha256PureJS(ascii) {
+        function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+        const mathPow = Math.pow, maxWord = mathPow(2, 32);
+        let result = "";
+        const words = [], asciiBitLength = ascii.length * 8;
+        let hash = sha256PureJS.h = sha256PureJS.h || [];
+        const k = sha256PureJS.k = sha256PureJS.k || [];
+        let primeCounter = k.length;
+        const isComposite = {};
+        for (let candidate = 2; primeCounter < 64; candidate++) {
+          if (!isComposite[candidate]) {
+            for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+            hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+            k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+          }
+        }
+        ascii += "\x80";
+        while (ascii.length % 64 - 56) ascii += "\x00";
+        for (let i = 0; i < ascii.length; i++) words[i >> 2] |= ascii.charCodeAt(i) << ((3 - i) % 4) * 8;
+        words[words.length] = ((asciiBitLength / maxWord) | 0);
+        words[words.length] = asciiBitLength;
+        let h = hash.slice(0, 8);
+        for (let j = 0; j < words.length;) {
+          const w = words.slice(j, j += 16), oldHash = h.slice(0);
+          for (let i = 0; i < 64; i++) {
+            const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+            const temp1 = h[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+            const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+            h = [(temp1 + temp2) | 0].concat(h);
+            h[4] = (h[4] + temp1) | 0;
+            h.pop();
+          }
+          for (let i = 0; i < 8; i++) h[i] = (h[i] + oldHash[i]) | 0;
+        }
+        for (let i = 0; i < 8; i++) {
+          for (let j = 3; j + 1; j--) {
+            const b = (h[i] >> (j * 8)) & 255;
+            result += ((b < 16) ? 0 : "") + b.toString(16);
+          }
+        }
+        return result;
+      }
+
+      async function hashAdminPassword(plain) {
+        const input = ADMIN_PASS_SALT + String(plain || "");
+        if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+        return sha256PureJS(unescape(encodeURIComponent(input)));
+      }
+
+      function getEmployeesList() {
+        try {
+          const raw = localStorage.getItem("app_employees_list");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return [{ id: "emp_default", name: "Nguyễn Công Thịnh", cardId: "0838" }];
+      }
+
+      // Nếu đã đăng nhập hợp lệ thì chuyển thẳng vào index.html
+      (function checkExistingSession() {
+        const role = localStorage.getItem("app_auth_role");
+        const empId = localStorage.getItem("app_auth_empid");
+        if (role === "admin") {
+          const loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+          if (loginAt > 0 && (Date.now() - loginAt) < ADMIN_SESSION_TTL_MS) {
+            window.location.replace("index.html");
+          }
+        } else if (role === "employee" && empId && getEmployeesList().some(e => e.id === empId)) {
+          window.location.replace("index.html");
+        }
+      })();
+
+      // Đồng bộ danh sách nhân viên & mật khẩu hash từ Firebase Cloud để máy mới đăng nhập được ngay
+      let isBackendConnected = false;
+      const API_BASE = (window.location.protocol.startsWith("http") && window.location.port === "8000") ? "" : "http://127.0.0.1:8000";
+
+      async function syncAuthDataFromCloudAndBackend() {
+        try {
+          const r = await fetch(`${API_BASE}/api/status`);
+          if (r.ok) {
+            isBackendConnected = true;
+            const eResp = await fetch(`${API_BASE}/api/employees`);
+            if (eResp.ok) {
+              const emps = await eResp.json();
+              if (Array.isArray(emps) && emps.length > 0) {
+                const mapped = emps.map(e => ({
+                  id: e.id, name: e.name, dept: e.dept || "", cardId: e.card_id || e.cardId || ""
+                }));
+                localStorage.setItem("app_employees_list", JSON.stringify(mapped));
+              }
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const resp = await fetch(FIREBASE_DB_URL, { cache: "no-store" });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data) {
+              if (Array.isArray(data.employees) && data.employees.length > 0) {
+                localStorage.setItem("app_employees_list", JSON.stringify(data.employees));
+              }
+              if (data.adminPassHash && typeof data.adminPassHash === "string") {
+                localStorage.setItem("app_admin_pass_hash", data.adminPassHash);
+              }
+              if (typeof data.adminRecoveryHash === "string") {
+                if (data.adminRecoveryHash) localStorage.setItem("app_admin_recovery_hash", data.adminRecoveryHash);
+                else localStorage.removeItem("app_admin_recovery_hash");
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      const cloudSyncPromise = syncAuthDataFromCloudAndBackend();
+
+      // Switch tabs
+      const tabEmp = document.getElementById("tabLoginEmployee");
+      const tabAdmin = document.getElementById("tabLoginAdmin");
+      const formEmp = document.getElementById("formLoginEmployee");
+      const formAdmin = document.getElementById("formLoginAdmin");
+
+      tabEmp.addEventListener("click", () => {
+        tabEmp.className = "flex-1 py-3 font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5 transition";
+        tabAdmin.className = "flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition";
+        formEmp.classList.remove("hidden");
+        formAdmin.classList.add("hidden");
+      });
+
+      tabAdmin.addEventListener("click", () => {
+        tabAdmin.className = "flex-1 py-3 font-bold border-b-2 border-amber-600 text-amber-700 bg-white flex items-center justify-center gap-1.5 transition";
+        tabEmp.className = "flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition";
+        formAdmin.classList.remove("hidden");
+        formEmp.classList.add("hidden");
+      });
+
+      // Employee Login (Chỉ cần Mã số thẻ)
+      formEmp.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await cloudSyncPromise;
+        const inputCard = (document.getElementById("loginEmpCardId").value || "").trim().toLowerCase();
+        const errBox = document.getElementById("loginEmpError");
+        const errText = document.getElementById("loginEmpErrorText");
+
+        if (!inputCard) {
+          errBox.classList.remove("hidden");
+          errText.innerText = "Vui lòng nhập Mã số thẻ!";
+          return;
+        }
+
+        const list = getEmployeesList();
+        const matched = list.find(emp => (emp.cardId || "").toString().trim().toLowerCase() === inputCard);
+        if (matched) {
+          localStorage.setItem("app_auth_role", "employee");
+          localStorage.setItem("app_auth_empid", matched.id);
+          localStorage.setItem("app_current_emp_id", matched.id);
+          window.location.replace("index.html");
+        } else {
+          errBox.classList.remove("hidden");
+          errText.innerText = "Mã số thẻ không đúng. Vui lòng kiểm tra lại!";
+        }
+      });
+
+      // Admin Login
+      formAdmin.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await cloudSyncPromise;
+        const errBox = document.getElementById("loginAdminError");
+        const errText = document.getElementById("loginAdminErrorText");
+        const inputPass = (document.getElementById("loginAdminPassword").value || "").trim();
+        const inputHash = await hashAdminPassword(inputPass);
+
+        if (isBackendConnected) {
+          try {
+            const resp = await fetch(`${API_BASE}/api/auth/admin-login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pass_hash: inputHash })
+            });
+            if (resp.ok) {
+              localStorage.removeItem("app_admin_failed_attempts");
+              localStorage.removeItem("app_admin_lock_until");
+              localStorage.setItem("app_auth_role", "admin");
+              localStorage.removeItem("app_auth_empid");
+              localStorage.setItem("app_admin_login_at", String(Date.now()));
+              window.location.replace("index.html");
+              return;
+            } else {
+              const d = await resp.json().catch(() => ({}));
+              errText.innerText = d.detail || "Mật khẩu quản trị không chính xác!";
+              errBox.classList.remove("hidden");
+              return;
+            }
+          } catch (err) {}
+        }
+
+        const lockUntil = parseInt(localStorage.getItem("app_admin_lock_until") || "0", 10);
+        if (lockUntil > Date.now()) {
+          const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+          errText.innerText = `Thiết bị này tạm khóa ${secs} giây! (Có thể dùng Mã Khôi Phục bên dưới)`;
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const expectedHash = localStorage.getItem("app_admin_pass_hash") || DEFAULT_ADMIN_PASS_HASH;
+        if (inputHash === expectedHash) {
+          localStorage.removeItem("app_admin_failed_attempts");
+          localStorage.removeItem("app_admin_lock_until");
+          localStorage.setItem("app_auth_role", "admin");
+          localStorage.removeItem("app_auth_empid");
+          localStorage.setItem("app_admin_login_at", String(Date.now()));
+          window.location.replace("index.html");
+        } else {
+          const fails = parseInt(localStorage.getItem("app_admin_failed_attempts") || "0", 10) + 1;
+          localStorage.setItem("app_admin_failed_attempts", String(fails));
+          if (fails >= 5) {
+            localStorage.setItem("app_admin_lock_until", String(Date.now() + 60000));
+            localStorage.setItem("app_admin_failed_attempts", "0");
+            errText.innerText = "Nhập sai 5 lần liên tiếp! Tạm khóa thiết bị này 60 giây (Có thể dùng Mã Khôi Phục).";
+          } else {
+            errText.innerText = `Mật khẩu không đúng! (Còn ${5 - fails} lần thử trước khi tạm khóa)`;
+          }
+          errBox.classList.remove("hidden");
+        }
+      });
+
+      // Recovery Key Unlock
+      document.getElementById("btnToggleRecoveryLogin").addEventListener("click", () => {
+        document.getElementById("recoveryLoginBox").classList.toggle("hidden");
+      });
+
+      document.getElementById("btnSubmitRecoveryLogin").addEventListener("click", async () => {
+        await cloudSyncPromise;
+        const errBox = document.getElementById("loginAdminError");
+        const errText = document.getElementById("loginAdminErrorText");
+        const rawKey = (document.getElementById("loginAdminRecoveryKey").value || "").trim();
+        if (!rawKey) return;
+
+        const exactHash = await hashAdminPassword(rawKey);
+        const upperHash = await hashAdminPassword(rawKey.toUpperCase());
+        const expectedRecHash = localStorage.getItem("app_admin_recovery_hash") || "";
+
+        let ok = false;
+        let usedTemp = false;
+        if (exactHash === FIXED_ADMIN_PASSKEY_HASH) ok = true;
+        else if (expectedRecHash && (exactHash === expectedRecHash || upperHash === expectedRecHash)) {
+          ok = true;
+          usedTemp = true;
+        }
+
+        if (isBackendConnected) {
+          try {
+            const resp = await fetch(`${API_BASE}/api/auth/admin-login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pass_hash: "", recovery_hash: ok ? exactHash : upperHash })
+            });
+            if (resp.ok) {
+              const d = await resp.json().catch(() => ({}));
+              ok = true;
+              if (d.consumed_temp_recovery) usedTemp = true;
+            }
+          } catch (e) {}
+        }
+
+        if (ok) {
+          localStorage.removeItem("app_admin_failed_attempts");
+          localStorage.removeItem("app_admin_lock_until");
+          if (usedTemp) localStorage.removeItem("app_admin_recovery_hash");
+          localStorage.setItem("app_auth_role", "admin");
+          localStorage.removeItem("app_auth_empid");
+          localStorage.setItem("app_admin_login_at", String(Date.now()));
+          window.location.replace("index.html");
+        } else {
+          errText.innerText = "Mã Khôi Phục không đúng hoặc đã hết hiệu lực!";
+          errBox.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("loginEmpCardId").focus();
+    })();
+  </script>
+</body>
+
+</html>
