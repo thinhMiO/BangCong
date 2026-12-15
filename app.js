@@ -390,7 +390,27 @@ async function switchEmployee(targetEmpId) {
     await saveCurrentMonthToBackend(true, currentEmpId);
   }
 
-  // 2. Chuyển ID sang nhân viên mới
+  // 2. Admin đổi nhân viên: lưu & đồng bộ xong rồi RELOAD trang để nạp dữ liệu sạch 100%
+  if (currentAuthRole === "admin") {
+    try {
+      if (typeof firebaseSyncTimer !== "undefined" && firebaseSyncTimer) clearTimeout(firebaseSyncTimer);
+      if (typeof pushToFirebase === "function") await pushToFirebase(true);
+    } catch (e) {}
+    localStorage.setItem("app_current_emp_id", targetEmpId);
+    const targetEmp = employeesList.find(e => e.id === targetEmpId);
+    try {
+      sessionStorage.setItem("after_switch_state", JSON.stringify({
+        month: currentMonth,
+        year: currentYear,
+        view: currentView,
+        toast: targetEmp ? `👤 Đã chuyển sang: ${targetEmp.name} (MST: ${targetEmp.cardId || "---"})` : ""
+      }));
+    } catch (e) {}
+    window.location.reload();
+    return;
+  }
+
+  // Chuyển ID sang nhân viên mới (luồng không reload)
   currentEmpId = targetEmpId;
   window.currentEmpId = currentEmpId;
   localStorage.setItem("app_current_emp_id", currentEmpId);
@@ -5366,6 +5386,36 @@ function setupAdminSecurityControls() {
   });
 }
 
+// Khôi phục tháng / năm / tab đang xem sau khi Admin đổi nhân viên (trang đã reload)
+async function restoreStateAfterEmployeeSwitch() {
+  let st = null;
+  try {
+    const raw = sessionStorage.getItem("after_switch_state");
+    if (!raw) return;
+    sessionStorage.removeItem("after_switch_state");
+    st = JSON.parse(raw);
+  } catch (e) { return; }
+  if (!st) return;
+
+  const y = parseInt(st.year, 10);
+  const m = parseInt(st.month, 10);
+  if (y && y !== currentYear && typeof window.switchYear === "function") {
+    await window.switchYear(y);
+  }
+  if (m >= 1 && m <= 12 && m !== currentMonth && typeof window.goToMonth === "function") {
+    window.goToMonth(m);
+  }
+  syncMonthYearUI();
+
+  if (st.view === "summary") {
+    document.getElementById("tabBtnYearSummary")?.click();
+  } else if (st.view === "gold") {
+    const tabGold = document.getElementById("tabBtnGold");
+    if (tabGold && !tabGold.classList.contains("hidden")) tabGold.click();
+  }
+  if (st.toast) showToast(st.toast);
+}
+
 function setupAntiInspectProtection() {
   document.addEventListener("contextmenu", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
@@ -5416,6 +5466,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   syncMonthYearUI();
   listenFirebaseRealtime();
   startRealtimeMonthSync();
+  await restoreStateAfterEmployeeSwitch();
 
   // 3. Nút bấm "Đồng bộ Cloud" thủ công
   const btnManual = document.getElementById("btnManualSyncCloud");
