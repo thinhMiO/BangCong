@@ -390,12 +390,8 @@ async function switchEmployee(targetEmpId) {
     await saveCurrentMonthToBackend(true, currentEmpId);
   }
 
-  // 2. Admin đổi nhân viên: lưu & đồng bộ xong rồi RELOAD trang để nạp dữ liệu sạch 100%
+  // 2. Admin đổi nhân viên: lưu localStorage tức thì, đẩy Cloud tối đa 350ms rồi RELOAD ngay để không bị trễ trên điện thoại
   if (currentAuthRole === "admin") {
-    try {
-      if (typeof firebaseSyncTimer !== "undefined" && firebaseSyncTimer) clearTimeout(firebaseSyncTimer);
-      if (typeof pushToFirebase === "function") await pushToFirebase(true);
-    } catch (e) {}
     localStorage.setItem("app_current_emp_id", targetEmpId);
     const targetEmp = employeesList.find(e => e.id === targetEmpId);
     try {
@@ -405,6 +401,15 @@ async function switchEmployee(targetEmpId) {
         view: currentView,
         toast: targetEmp ? `👤 Đã chuyển sang: ${targetEmp.name} (MST: ${targetEmp.cardId || "---"})` : ""
       }));
+    } catch (e) {}
+    try {
+      if (typeof firebaseSyncTimer !== "undefined" && firebaseSyncTimer) clearTimeout(firebaseSyncTimer);
+      if (typeof pushToFirebase === "function") {
+        await Promise.race([
+          pushToFirebase(true),
+          new Promise(resolve => setTimeout(resolve, 350))
+        ]);
+      }
     } catch (e) {}
     window.location.reload();
     return;
