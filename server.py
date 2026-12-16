@@ -797,6 +797,9 @@ app.mount("/static", StaticFiles(directory=os.path.dirname(__file__)), name="sta
 gold_dir = os.path.join(os.path.dirname(__file__), "gold")
 if os.path.isdir(gold_dir):
     app.mount("/gold", StaticFiles(directory=gold_dir), name="gold")
+finance_dir = os.path.join(os.path.dirname(__file__), "finance")
+if os.path.isdir(finance_dir):
+    app.mount("/finance", StaticFiles(directory=finance_dir), name="finance")
 
 @app.get("/")
 def read_root():

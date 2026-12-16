@@ -361,6 +361,11 @@
         <i class="fa-solid fa-coins text-amber-500"></i>
         <span>Quản Lý Mua Vàng</span>
       </button>
+      <button id="tabBtnFinance"
+        class="hidden py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-emerald-600 hover:text-emerald-700 whitespace-nowrap">
+        <i class="fa-solid fa-wallet text-emerald-600"></i>
+        <span>Quản Lý Thu Chi</span>
+      </button>
     </div>
   </header>
 
@@ -401,8 +406,8 @@
               <button type="button" onclick="resetAllDataFactory()" class="px-1.5 sm:px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Xóa toàn bộ hệ thống (tất cả nhân viên, chấm công, phiếu lương) để bắt đầu lại từ đầu">
                 <i class="fa-solid fa-rotate-left"></i> <span class="hidden sm:inline">Reset All</span>
               </button>
-              <button type="button" id="btnGoldPermModal" class="px-1.5 sm:px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Admin tích chọn nhân viên được phép dùng Quản Lý Mua Vàng">
-                <i class="fa-solid fa-coins"></i> <span class="hidden sm:inline">Quyền Vàng</span>
+              <button type="button" id="btnGoldPermModal" class="px-1.5 sm:px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Admin tích chọn nhân viên được phép dùng Quản Lý Mua Vàng & Quản Lý Thu Chi">
+                <i class="fa-solid fa-key"></i> <span class="hidden sm:inline">Phân quyền</span>
               </button>
               <button type="button" id="btnAdminSecurityModal" class="px-1.5 sm:px-2 py-0.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-xs font-semibold shadow-xs flex items-center gap-1 transition" title="Bảo mật & Đổi mật khẩu Admin">
                 <i class="fa-solid fa-shield-halved"></i> <span class="hidden sm:inline">Đổi MK</span>
@@ -1558,6 +1563,11 @@
     <!-- ======================================================== -->
     <div id="viewGold" class="hidden"></div>
 
+    <!-- ======================================================== -->
+    <!-- VIEW 4: QUẢN LÝ THU CHI CÁ NHÂN (PHÂN QUYỀN THEO USER) -->
+    <!-- ======================================================== -->
+    <div id="viewFinance" class="hidden"></div>
+
   </main>
 
   <!-- MODAL BẢO MẬT & ĐỔI MẬT KHẨU ADMIN -->
@@ -1607,12 +1617,12 @@
     <div class="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
       <div class="bg-gradient-to-r from-amber-500 to-yellow-600 text-white px-4 py-3 flex items-center justify-between">
         <h3 class="font-bold text-sm flex items-center gap-2">
-          <i class="fa-solid fa-coins"></i> Phân quyền: Quản Lý Mua Vàng Cá Nhân
+          <i class="fa-solid fa-key"></i> Phân quyền: Mua Vàng & Thu Chi Cá Nhân
         </h3>
         <button type="button" id="btnCloseGoldPerm" class="text-white/80 hover:text-white text-lg">&times;</button>
       </div>
       <div class="p-4 space-y-3 text-xs">
-        <p class="text-slate-600">Tích chọn nhân viên được phép hiển thị và sử dụng form <b>Quản Lý Mua Vàng Cá Nhân</b>:</p>
+        <p class="text-slate-600">Tích chọn tính năng cho từng nhân viên (chỉ người được tích mới hiển thị tab tương ứng):</p>
         <div id="goldPermList" class="max-h-64 overflow-y-auto space-y-2 border border-slate-200 rounded-lg p-2.5 bg-slate-50"></div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="btnCancelGoldPerm" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold">Đóng</button>
@@ -1874,8 +1884,12 @@
   <script src="gold/gold-utils.js?v=20261202_pnj_price"></script>
   <script src="gold/gold-store.js?v=20261202_pnj_price"></script>
   <script src="gold/gold-charts.js?v=20261202_pnj_price"></script>
-  <script src="gold/gold-app.js?v=20261202_tx_detail_modal"></script>
-  <script src="app.js?v=20261215_admin_switch_reload"></script>
+  <script src="gold/gold-app.js?v=20261216_fix_step"></script>
+  <script src="finance/finance-utils.js?v=20261216_payslip_sync"></script>
+  <script src="finance/finance-store.js?v=20261216_payslip_sync"></script>
+  <script src="finance/finance-charts.js?v=20261216_payslip_sync"></script>
+  <script src="finance/finance-app.js?v=20261217_exp_month"></script>
+  <script src="app.js?v=20261216_finance_module"></script>
 </body>
 
 </html>

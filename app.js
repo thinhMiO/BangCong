@@ -440,6 +440,9 @@ async function switchEmployee(targetEmpId) {
   if (typeof window.GoldApp !== "undefined" && currentView === "gold") {
     window.GoldApp.reloadForCurrentEmployee();
   }
+  if (typeof window.FinanceApp !== "undefined" && currentView === "finance") {
+    window.FinanceApp.reloadForCurrentEmployee();
+  }
   triggerFirebaseAutoSync();
 
   const emp = employeesList.find(e => e.id === currentEmpId);
@@ -1276,17 +1279,29 @@ function applyAuthUI() {
     }
   }
 
-  // Phân quyền hiển thị tab "Quản Lý Mua Vàng": chỉ hiện với nhân viên được Admin tích chọn
+  // Phân quyền hiển thị tab "Quản Lý Mua Vàng" & "Quản Lý Thu Chi": chỉ hiện với nhân viên được Admin tích chọn
   const tabGold = document.getElementById("tabBtnGold");
+  const tabFinance = document.getElementById("tabBtnFinance");
   const targetEmpIdForGold = (currentAuthRole === "employee" && currentAuthEmpId) ? currentAuthEmpId : currentEmpId;
   const activeEmpForGold = employeesList.find(e => e.id === targetEmpIdForGold);
   const canUseGold = Boolean(activeEmpForGold && activeEmpForGold.allowGold);
+  const canUseFinance = Boolean(activeEmpForGold && activeEmpForGold.allowFinance);
   if (tabGold) {
     if (canUseGold) {
       tabGold.classList.remove("hidden");
     } else {
       tabGold.classList.add("hidden");
       if (currentView === "gold") {
+        document.getElementById("tabBtnUnified")?.click();
+      }
+    }
+  }
+  if (tabFinance) {
+    if (canUseFinance) {
+      tabFinance.classList.remove("hidden");
+    } else {
+      tabFinance.classList.add("hidden");
+      if (currentView === "finance") {
         document.getElementById("tabBtnUnified")?.click();
       }
     }
@@ -4003,11 +4018,12 @@ document.getElementById("tabBtnUnified").addEventListener("click", () => {
   currentView = "unified";
   document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
   document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  const tabGold = document.getElementById("tabBtnGold");
-  if (tabGold) tabGold.classList.remove("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
   document.getElementById("viewUnified").classList.remove("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
   document.getElementById("viewGold")?.classList.add("hidden");
+  document.getElementById("viewFinance")?.classList.add("hidden");
 });
 
 document.getElementById("tabBtnYearSummary").addEventListener("click", () => {
@@ -4016,11 +4032,12 @@ document.getElementById("tabBtnYearSummary").addEventListener("click", () => {
   currentView = "summary";
   document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
   document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  const tabGold = document.getElementById("tabBtnGold");
-  if (tabGold) tabGold.classList.remove("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.remove("hidden");
   document.getElementById("viewGold")?.classList.add("hidden");
+  document.getElementById("viewFinance")?.classList.add("hidden");
   renderYearSummary();
 });
 
@@ -4030,13 +4047,31 @@ document.getElementById("tabBtnGold")?.addEventListener("click", () => {
   currentView = "gold";
   document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
   document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  const tabGold = document.getElementById("tabBtnGold");
-  if (tabGold) tabGold.classList.add("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnGold")?.classList.add("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
   document.getElementById("viewGold")?.classList.remove("hidden");
+  document.getElementById("viewFinance")?.classList.add("hidden");
   if (typeof window.GoldApp !== "undefined") {
     window.GoldApp.init();
+  }
+});
+
+document.getElementById("tabBtnFinance")?.addEventListener("click", () => {
+  saveCurrentMonthInputsToConfigStore();
+  flushAutoSave();
+  currentView = "finance";
+  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
+  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
+  document.getElementById("tabBtnFinance")?.classList.add("border-emerald-600", "text-emerald-700");
+  document.getElementById("viewUnified").classList.add("hidden");
+  document.getElementById("viewYearSummary").classList.add("hidden");
+  document.getElementById("viewGold")?.classList.add("hidden");
+  document.getElementById("viewFinance")?.classList.remove("hidden");
+  if (typeof window.FinanceApp !== "undefined") {
+    window.FinanceApp.init();
   }
 });
 
@@ -5252,13 +5287,20 @@ function setupGoldPermissionControls() {
   btnOpen.addEventListener("click", () => {
     if (currentAuthRole !== "admin") return;
     listEl.innerHTML = employeesList.map(emp => `
-      <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-amber-50">
-        <div>
-          <div class="font-bold text-slate-800">${emp.name}</div>
-          <div class="text-[11px] text-slate-500">MST: ${emp.cardId || "---"} • ${emp.dept || ""}</div>
+      <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200 hover:bg-amber-50/40">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 truncate">${emp.name}</div>
+          <div class="text-[11px] text-slate-500">MST: ${emp.cardId || "---"}</div>
         </div>
-        <input type="checkbox" class="gold-perm-chk w-4 h-4 accent-amber-600" data-emp-id="${emp.id}" ${emp.allowGold ? "checked" : ""}>
-      </label>
+        <div class="flex items-center gap-3 shrink-0">
+          <label class="flex items-center gap-1 cursor-pointer text-[11px] font-semibold text-amber-700">
+            <input type="checkbox" class="gold-perm-chk w-4 h-4 accent-amber-600" data-emp-id="${emp.id}" ${emp.allowGold ? "checked" : ""}> Vàng
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-[11px] font-semibold text-emerald-700">
+            <input type="checkbox" class="finance-perm-chk w-4 h-4 accent-emerald-600" data-emp-id="${emp.id}" ${emp.allowFinance ? "checked" : ""}> Thu Chi
+          </label>
+        </div>
+      </div>
     `).join("");
     modal.classList.remove("hidden");
   });
@@ -5272,13 +5314,18 @@ function setupGoldPermissionControls() {
         const emp = employeesList.find(e => e.id === id);
         if (emp) emp.allowGold = chk.checked;
       });
+      listEl.querySelectorAll(".finance-perm-chk").forEach(chk => {
+        const id = chk.getAttribute("data-emp-id");
+        const emp = employeesList.find(e => e.id === id);
+        if (emp) emp.allowFinance = chk.checked;
+      });
       try {
         localStorage.setItem("app_employees_list", JSON.stringify(employeesList));
       } catch (e) {}
       applyAuthUI();
       triggerFirebaseAutoSync();
       closeModal();
-      showToast("✅ Đã cập nhật phân quyền Quản Lý Mua Vàng!");
+      showToast("✅ Đã cập nhật phân quyền Mua Vàng & Thu Chi!");
     });
   }
 }
@@ -5412,6 +5459,9 @@ async function restoreStateAfterEmployeeSwitch() {
   } else if (st.view === "gold") {
     const tabGold = document.getElementById("tabBtnGold");
     if (tabGold && !tabGold.classList.contains("hidden")) tabGold.click();
+  } else if (st.view === "finance") {
+    const tabFin = document.getElementById("tabBtnFinance");
+    if (tabFin && !tabFin.classList.contains("hidden")) tabFin.click();
   }
   if (st.toast) showToast(st.toast);
 }

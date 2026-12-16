@@ -789,8 +789,8 @@
             <select id="priceGoldType" class="px-3 py-2 rounded-lg border ${inputCls}" required>
               ${state.goldTypes.map(gt => `<option value="${gt.id}">${U().escapeHtml(gt.name)}</option>`).join("")}
             </select>
-            <input type="number" id="priceBuy" required min="0" step="1000" placeholder="Giá mua vào (₫/chỉ)" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <input type="number" id="priceSell" required min="0" step="1000" placeholder="Giá bán ra (₫/chỉ)" class="px-3 py-2 rounded-lg border ${inputCls}">
+            <input type="number" id="priceBuy" required min="0" step="any" placeholder="Giá mua vào (₫/chỉ)" class="px-3 py-2 rounded-lg border ${inputCls}">
+            <input type="number" id="priceSell" required min="0" step="any" placeholder="Giá bán ra (₫/chỉ)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="priceSource" placeholder="Nguồn giá (VD: SJC, DOJI...)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="priceNote" placeholder="Ghi chú" class="px-3 py-2 rounded-lg border ${inputCls}">
             <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">Cập nhật giá</button>
@@ -849,7 +849,7 @@
           <form id="goldFormGoal" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
             <input type="text" id="goalTitle" required placeholder="Mục tiêu (VD: Mua 10 chỉ vàng)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="number" id="goalTargetChi" required min="0.1" step="0.1" placeholder="Số chỉ mục tiêu" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <input type="number" id="goalTargetAmount" required min="0" step="100000" placeholder="Số tiền mục tiêu (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
+            <input type="number" id="goalTargetAmount" required min="0" step="any" placeholder="Số tiền mục tiêu (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="date" id="goalDeadline" required class="px-3 py-2 rounded-lg border ${inputCls}">
             <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">+ Lưu kế hoạch</button>
           </form>
@@ -914,7 +914,7 @@
           <h3 class="font-bold text-sm mb-3">Thêm khoản gửi Quỹ mua vàng</h3>
           <form id="goldFormSaving" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
             <input type="date" id="savDate" value="${U().todayISO()}" required class="px-3 py-2 rounded-lg border ${inputCls}">
-            <input type="number" id="savAmount" required min="0" step="10000" placeholder="Số tiền gửi (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
+            <input type="number" id="savAmount" required min="0" step="any" placeholder="Số tiền gửi (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="savSource" placeholder="Nguồn tiền (Lương, Thưởng...)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="savBank" placeholder="Ngân hàng / Ví" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="number" id="savTerm" min="0" value="1" placeholder="Kỳ hạn (tháng)" class="px-3 py-2 rounded-lg border ${inputCls}">
@@ -1247,7 +1247,7 @@
                   <option value="gram">Gram (3.75g = 1 chỉ)</option>
                 </select>
               </label>
-              <label><span class="font-semibold block mb-1 flex items-center justify-between"><span>Giá mua mỗi chỉ (₫) *</span><button type="button" id="btnFillTxLivePrice" class="text-[10px] text-emerald-600 hover:underline font-bold">Lấy giá hôm nay</button></span><input type="number" id="txPricePerChi" required min="0" step="1000" placeholder="VD: 15000000" class="w-full px-2.5 py-2 rounded-lg border ${inputCls}"></label>
+              <label><span class="font-semibold block mb-1 flex items-center justify-between"><span>Giá mua mỗi chỉ (₫) *</span><button type="button" id="btnFillTxLivePrice" class="text-[10px] text-emerald-600 hover:underline font-bold">Lấy giá hôm nay</button></span><input type="number" id="txPricePerChi" required min="0" step="any" placeholder="VD: 15000000" class="w-full px-2.5 py-2 rounded-lg border ${inputCls}"></label>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <label><span class="font-semibold block mb-1">Tổng tiền vàng</span><input type="number" id="txGoldAmount" readonly class="w-full px-2.5 py-2 rounded-lg border font-bold ${inputCls}"></label>
