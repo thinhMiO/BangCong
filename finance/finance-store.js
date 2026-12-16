@@ -75,6 +75,9 @@
     const key = STORAGE_PREFIX + empId;
     try {
       localStorage.setItem(key, JSON.stringify(state));
+      if (typeof global.triggerFirebaseAutoSync === "function") {
+        global.triggerFirebaseAutoSync();
+      }
       return true;
     } catch (e) {
       global.FinanceUtils?.showFinanceToast("⚠️ Bộ nhớ trình duyệt đầy (hãy sao lưu JSON và giảm ảnh hóa đơn lớn).", "error");

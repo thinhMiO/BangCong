@@ -3767,7 +3767,7 @@ function renderMultiYearSummary() {
   }
 }
 
-window.switchYear = async function(newYear) {
+window.switchYear = async function(newYear, targetMonth = null) {
   if (!newYear || isNaN(newYear)) return;
   newYear = parseInt(newYear);
   if (newYear === currentYear) return;
@@ -3780,18 +3780,22 @@ window.switchYear = async function(newYear) {
   // 2. Lấy cấu hình lương mới nhất của năm cũ (ưu tiên tháng 12 của năm cũ)
   const latestSalaryCfg = getLatestSalaryConfigForEmployee(currentEmpId, currentYear, 12);
 
-  // 3. Cập nhật năm mới và chuyển về Tháng 1 của năm mới
+  // 3. Cập nhật năm mới: nếu đang ở Tháng 1 mà lùi năm -> tự chuyển về Tháng 12 năm trước
   const oldYear = currentYear;
+  const oldMonth = currentMonth;
+  const resolvedMonth = (targetMonth >= 1 && targetMonth <= 12)
+    ? targetMonth
+    : (newYear < oldYear && oldMonth === 1 ? 12 : 1);
   currentYear = newYear;
   window.currentYear = currentYear;
-  currentMonth = 1;
+  currentMonth = resolvedMonth;
   window.currentMonth = currentMonth;
   addAvailableYear(newYear);
 
   const inputYear = document.getElementById("inputYear");
   if (inputYear) inputYear.value = currentYear;
   const selectMonthEl = document.getElementById("selectMonth");
-  if (selectMonthEl) selectMonthEl.value = "1";
+  if (selectMonthEl) selectMonthEl.value = String(currentMonth);
   const summaryLabel = document.getElementById("summaryYearLabel");
   if (summaryLabel) summaryLabel.innerText = currentYear;
   const selectYearSummary = document.getElementById("selectYearSummary");
@@ -4869,16 +4873,42 @@ async function pushToFirebase(silent = false) {
       if (!employeesDataStore[eId].years) {
         employeesDataStore[eId].years = {};
       }
-      // Nạp các năm từ localStorage nếu trong memory chưa có
+      // Helper kiểm tra tháng có dữ liệu chấm công thật (tránh tháng trống ghi đè tháng đã có công)
+      const monthHasRealWork = (mObj) => {
+        if (!mObj || typeof mObj !== "object") return false;
+        const vals = Array.isArray(mObj) ? mObj : Object.values(mObj);
+        return vals.some(d => d && typeof d === "object" && (
+          (d.actual !== "" && d.actual !== null && d.actual !== undefined && d.actual !== 0) ||
+          (d.ot130 !== "" && d.ot130 !== null && d.ot130 !== undefined && d.ot130 !== 0) ||
+          (d.ot150 !== "" && d.ot150 !== null && d.ot150 !== undefined && d.ot150 !== 0) ||
+          (d.ot200 !== "" && d.ot200 !== null && d.ot200 !== undefined && d.ot200 !== 0) ||
+          (d.ot210 !== "" && d.ot210 !== null && d.ot210 !== undefined && d.ot210 !== 0) ||
+          (d.ot270 !== "" && d.ot270 !== null && d.ot270 !== undefined && d.ot270 !== 0) ||
+          (d.ot300 !== "" && d.ot300 !== null && d.ot300 !== undefined && d.ot300 !== 0) ||
+          (d.ot390 !== "" && d.ot390 !== null && d.ot390 !== undefined && d.ot390 !== 0) ||
+          d.leave
+        ));
+      };
+
+      // Nạp các năm từ localStorage nếu trong memory chưa có (không dùng tháng trống ghi đè tháng có dữ liệu)
       const yearsList = getAvailableYearsList();
       yearsList.forEach(y => {
         if (!employeesDataStore[eId].years[y]) {
           employeesDataStore[eId].years[y] = { attendance: {}, configs: {} };
         }
+        if (!employeesDataStore[eId].years[y].attendance) {
+          employeesDataStore[eId].years[y].attendance = {};
+        }
+        if (!employeesDataStore[eId].years[y].configs) {
+          employeesDataStore[eId].years[y].configs = {};
+        }
         for (let m = 1; m <= 12; m++) {
           const sAtt = readAttStorage(y, m, eId);
+          const existingAtt = employeesDataStore[eId].years[y].attendance[m];
           if (sAtt && Object.keys(sAtt).length > 0) {
-            employeesDataStore[eId].years[y].attendance[m] = sAtt;
+            if (monthHasRealWork(sAtt) || !monthHasRealWork(existingAtt)) {
+              employeesDataStore[eId].years[y].attendance[m] = sAtt;
+            }
           }
           const sCfg = readCfgStorage(y, m, eId);
           if (sCfg) {
@@ -4888,13 +4918,29 @@ async function pushToFirebase(silent = false) {
       });
     });
 
+    // Gom thêm dữ liệu Quản Lý Mua Vàng (gold_data_*) & Quản Lý Thu Chi (finance_data_*) theo từng nhân viên
+    const goldDataMap = {};
+    const financeDataMap = {};
+    employeesList.forEach(emp => {
+      try {
+        const gRaw = localStorage.getItem("gold_data_" + emp.id);
+        if (gRaw) goldDataMap[emp.id] = JSON.parse(gRaw);
+      } catch (e) {}
+      try {
+        const fRaw = localStorage.getItem("finance_data_" + emp.id);
+        if (fRaw) financeDataMap[emp.id] = JSON.parse(fRaw);
+      } catch (e) {}
+    });
+
     const payload = {
       updatedAt: Date.now(),
-      version: "2.0_multi_emp",
+      version: "2.1_full_sync",
       currentYear: currentYear,
       currentEmpId: currentEmpId,
       employees: employeesList,
       employeesData: employeesDataStore,
+      goldData: goldDataMap,
+      financeData: financeDataMap,
       adminPassHash: getStoredAdminPassHash(),
       adminRecoveryHash: getStoredAdminRecoveryHash()
     };
@@ -4917,6 +4963,39 @@ async function pushToFirebase(silent = false) {
     if (!silent) showToast("Không thể kết nối Firebase Cloud, dữ liệu đã lưu trong máy", "info");
   }
   return false;
+}
+
+function normalizeFirebaseNumericMap(objOrArr) {
+  if (!objOrArr) return {};
+  if (Array.isArray(objOrArr)) {
+    const out = {};
+    for (let i = 0; i < objOrArr.length; i++) {
+      if (objOrArr[i] !== null && objOrArr[i] !== undefined) out[i] = objOrArr[i];
+    }
+    return out;
+  }
+  return objOrArr;
+}
+
+function normalizeFirebaseEmployeeData(empData) {
+  if (!empData || typeof empData !== "object") return { years: {} };
+  const years = empData.years && typeof empData.years === "object" ? empData.years : {};
+  Object.keys(years).forEach(yStr => {
+    const yObj = years[yStr];
+    if (!yObj || typeof yObj !== "object") return;
+    if (yObj.attendance) {
+      const attMap = normalizeFirebaseNumericMap(yObj.attendance);
+      Object.keys(attMap).forEach(m => {
+        attMap[m] = normalizeFirebaseNumericMap(attMap[m]);
+      });
+      yObj.attendance = attMap;
+    }
+    if (yObj.configs) {
+      yObj.configs = normalizeFirebaseNumericMap(yObj.configs);
+    }
+  });
+  empData.years = years;
+  return empData;
 }
 
 async function pullFromFirebase(silent = false) {
@@ -4954,14 +5033,15 @@ async function pullFromFirebase(silent = false) {
       try { localStorage.setItem("app_employees_list", JSON.stringify(employeesList)); } catch (e) {}
     }
 
-    // 2. Đồng bộ dữ liệu đa nhân viên (BIỆT LẬP 100% THEO empId)
+    // 2. Đồng bộ dữ liệu đa nhân viên (BIỆT LẬP 100% THEO empId, chuẩn hóa Array -> Object từ Firebase)
     if (data.employeesData && typeof data.employeesData === "object") {
       Object.keys(data.employeesData).forEach(empId => {
-        employeesDataStore[empId] = data.employeesData[empId];
+        const cleanEmpData = normalizeFirebaseEmployeeData(data.employeesData[empId]);
+        employeesDataStore[empId] = cleanEmpData;
         try {
-          localStorage.setItem("emp_data_" + empId, JSON.stringify(data.employeesData[empId]));
+          localStorage.setItem("emp_data_" + empId, JSON.stringify(cleanEmpData));
           // Lưu riêng biệt từng tháng của nhân viên này vào scoped localStorage
-          const eYears = data.employeesData[empId].years;
+          const eYears = cleanEmpData.years;
           if (eYears && typeof eYears === "object") {
             Object.keys(eYears).forEach(yStr => {
               const yNum = parseInt(yStr);
@@ -4982,6 +5062,18 @@ async function pullFromFirebase(silent = false) {
             });
           }
         } catch (e) {}
+      });
+    }
+
+    // 2b. Đồng bộ dữ liệu Quản Lý Mua Vàng & Quản Lý Thu Chi theo từng nhân viên
+    if (data.goldData && typeof data.goldData === "object") {
+      Object.keys(data.goldData).forEach(empId => {
+        try { localStorage.setItem("gold_data_" + empId, JSON.stringify(data.goldData[empId])); } catch (e) {}
+      });
+    }
+    if (data.financeData && typeof data.financeData === "object") {
+      Object.keys(data.financeData).forEach(empId => {
+        try { localStorage.setItem("finance_data_" + empId, JSON.stringify(data.financeData[empId])); } catch (e) {}
       });
     }
 
@@ -5059,10 +5151,11 @@ function listenFirebaseRealtime() {
 
             if (cloud.employeesData && typeof cloud.employeesData === "object") {
               Object.keys(cloud.employeesData).forEach(empId => {
-                employeesDataStore[empId] = cloud.employeesData[empId];
+                const cleanEmpData = normalizeFirebaseEmployeeData(cloud.employeesData[empId]);
+                employeesDataStore[empId] = cleanEmpData;
                 try {
-                  localStorage.setItem("emp_data_" + empId, JSON.stringify(cloud.employeesData[empId]));
-                  const eYears = cloud.employeesData[empId].years;
+                  localStorage.setItem("emp_data_" + empId, JSON.stringify(cleanEmpData));
+                  const eYears = cleanEmpData.years;
                   if (eYears && typeof eYears === "object") {
                     Object.keys(eYears).forEach(yStr => {
                       const yNum = parseInt(yStr);
@@ -5084,6 +5177,23 @@ function listenFirebaseRealtime() {
                   }
                 } catch (e) {}
               });
+            }
+
+            if (cloud.goldData && typeof cloud.goldData === "object") {
+              Object.keys(cloud.goldData).forEach(empId => {
+                try { localStorage.setItem("gold_data_" + empId, JSON.stringify(cloud.goldData[empId])); } catch (e) {}
+              });
+              if (typeof window.GoldApp !== "undefined" && currentView === "gold") {
+                window.GoldApp.reloadForCurrentEmployee();
+              }
+            }
+            if (cloud.financeData && typeof cloud.financeData === "object") {
+              Object.keys(cloud.financeData).forEach(empId => {
+                try { localStorage.setItem("finance_data_" + empId, JSON.stringify(cloud.financeData[empId])); } catch (e) {}
+              });
+              if (typeof window.FinanceApp !== "undefined" && currentView === "finance") {
+                window.FinanceApp.reloadForCurrentEmployee();
+              }
             }
 
             // Nạp lại dữ liệu cho ĐÚNG nhân viên đang mở trên thiết bị này

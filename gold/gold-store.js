@@ -72,6 +72,9 @@
     const key = STORAGE_PREFIX + empId;
     try {
       localStorage.setItem(key, JSON.stringify(state));
+      if (typeof global.triggerFirebaseAutoSync === "function") {
+        global.triggerFirebaseAutoSync();
+      }
       return true;
     } catch (e) {
       if (global.GoldUtils) {
