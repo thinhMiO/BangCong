@@ -13,10 +13,10 @@
       try {
         var params = new URLSearchParams(window.location.search);
         if (params.get("card")) return;
-        var role = localStorage.getItem("app_auth_role");
-        var empId = localStorage.getItem("app_auth_empid");
+        var role = sessionStorage.getItem("app_auth_role") || localStorage.getItem("app_auth_role");
+        var empId = sessionStorage.getItem("app_auth_empid") || localStorage.getItem("app_auth_empid");
         if (role === "admin") {
-          var loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+          var loginAt = parseInt(sessionStorage.getItem("app_admin_login_at") || localStorage.getItem("app_admin_login_at") || "0", 10);
           if (loginAt > 0 && (Date.now() - loginAt) < (12 * 60 * 60 * 1000)) return;
         } else if (role === "employee" && empId) {
           return;
@@ -1889,7 +1889,7 @@
   <script src="finance/finance-store.js?v=20261217_cloud_sync"></script>
   <script src="finance/finance-charts.js?v=20261216_payslip_sync"></script>
   <script src="finance/finance-app.js?v=20261217_exp_month"></script>
-  <script src="app.js?v=20261218_single_session"></script>
+  <script src="app.js?v=20261218_multi_account_tabs"></script>
 </body>
 
 </html>

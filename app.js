@@ -1314,10 +1314,13 @@ function setAuthRole(role, empId = null) {
   window.currentAuthRole = currentAuthRole;
   window.currentAuthEmpId = currentAuthEmpId;
 
+  sessionStorage.setItem("app_auth_role", role);
   localStorage.setItem("app_auth_role", role);
   if (empId) {
+    sessionStorage.setItem("app_auth_empid", empId);
     localStorage.setItem("app_auth_empid", empId);
   } else {
+    sessionStorage.removeItem("app_auth_empid");
     localStorage.removeItem("app_auth_empid");
   }
 
@@ -1340,9 +1343,18 @@ function setAuthRole(role, empId = null) {
 }
 
 function logoutAuth() {
-  localStorage.removeItem("app_auth_role");
-  localStorage.removeItem("app_auth_empid");
-  localStorage.removeItem("app_admin_login_at");
+  const myRole = sessionStorage.getItem("app_auth_role") || currentAuthRole;
+  const myEmpId = sessionStorage.getItem("app_auth_empid") || currentAuthEmpId;
+  sessionStorage.removeItem("app_auth_role");
+  sessionStorage.removeItem("app_auth_empid");
+  sessionStorage.removeItem("app_admin_login_at");
+  sessionStorage.removeItem("app_tab_session_id");
+  // Chỉ xóa localStorage nếu localStorage đang lưu cùng tài khoản với tab này (không ảnh hưởng tab tài khoản khác)
+  if (localStorage.getItem("app_auth_role") === myRole && (!myEmpId || localStorage.getItem("app_auth_empid") === myEmpId)) {
+    localStorage.removeItem("app_auth_role");
+    localStorage.removeItem("app_auth_empid");
+    localStorage.removeItem("app_admin_login_at");
+  }
   currentAuthRole = null;
   currentAuthEmpId = null;
   window.currentAuthRole = null;
@@ -1368,24 +1380,31 @@ function checkAuthentication() {
     }
   }
 
-  // 2. Kiểm tra phiên đã đăng nhập trước đó trên trình duyệt này (Admin tự hết hạn sau 12 giờ)
-  const savedRole = localStorage.getItem("app_auth_role");
-  const savedEmpId = localStorage.getItem("app_auth_empid");
+  // 2. Ưu tiên phiên riêng của CHÍNH TAB NÀY (sessionStorage) để chạy song song 2 tài khoản khác nhau ở 2 tab
+  const savedRole = sessionStorage.getItem("app_auth_role") || localStorage.getItem("app_auth_role");
+  const savedEmpId = sessionStorage.getItem("app_auth_role")
+    ? sessionStorage.getItem("app_auth_empid")
+    : localStorage.getItem("app_auth_empid");
 
   if (savedRole === "admin") {
-    const loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+    const loginAt = parseInt(sessionStorage.getItem("app_admin_login_at") || localStorage.getItem("app_admin_login_at") || "0", 10);
     if (loginAt > 0 && (Date.now() - loginAt) < ADMIN_SESSION_TTL_MS) {
+      sessionStorage.setItem("app_auth_role", "admin");
+      sessionStorage.setItem("app_admin_login_at", String(loginAt));
       setAuthRole("admin");
     } else {
+      sessionStorage.removeItem("app_auth_role");
+      sessionStorage.removeItem("app_admin_login_at");
       localStorage.removeItem("app_auth_role");
       localStorage.removeItem("app_admin_login_at");
       showAuthModal();
     }
   } else if (savedRole === "employee" && savedEmpId) {
+    sessionStorage.setItem("app_auth_role", "employee");
+    sessionStorage.setItem("app_auth_empid", savedEmpId);
     if (employeesList.some(e => e.id === savedEmpId)) {
       setAuthRole("employee", savedEmpId);
     } else {
-      // Giữ tạm phiên trong lúc chờ pullFromFirebase tải danh sách nhân viên mới nhất
       currentAuthRole = "employee";
       currentAuthEmpId = savedEmpId;
       window.currentAuthRole = currentAuthRole;
@@ -5636,11 +5655,18 @@ function setupAntiInspectProtection() {
   }, true);
 }
 
-function kickDuplicateEmployeeSession() {
+function kickDuplicateEmployeeSession(clearGlobalAuth = false) {
   if (empSessionEventSource) { try { empSessionEventSource.close(); } catch (e) {} empSessionEventSource = null; }
   if (empSessionChannel) { try { empSessionChannel.close(); } catch (e) {} empSessionChannel = null; }
+  sessionStorage.removeItem("app_auth_role");
+  sessionStorage.removeItem("app_auth_empid");
+  sessionStorage.removeItem("app_admin_login_at");
   sessionStorage.removeItem("app_tab_session_id");
-  // Chỉ xóa cờ đăng nhập cục bộ nếu tab hiện tại đang bị đá, chuyển thẳng sang trang đăng nhập kèm cảnh báo
+  if (clearGlobalAuth) {
+    localStorage.removeItem("app_auth_role");
+    localStorage.removeItem("app_auth_empid");
+    localStorage.removeItem("app_admin_login_at");
+  }
   currentAuthRole = null;
   currentAuthEmpId = null;
   window.currentAuthRole = null;
@@ -5649,11 +5675,46 @@ function kickDuplicateEmployeeSession() {
 }
 
 function setupSingleSessionGuard() {
-  if (currentAuthRole !== "employee" || !currentAuthEmpId) return;
+  if (!currentAuthRole) return;
+  const isEmp = (currentAuthRole === "employee" && currentAuthEmpId);
+  const scopeKey = isEmp ? ("emp_" + currentAuthEmpId) : "admin";
+
+  // Mã duy nhất trong RAM cho MỖI lần mở tab (kể cả khi nhân đôi tab / Duplicate Tab cũng khác nhau)
+  const tabInstanceId = "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+
+  // 1. Chống mở 2 tab cùng lúc trên cùng 1 trình duyệt (BroadcastChannel + storage event)
+  try { localStorage.setItem("app_active_tab_" + scopeKey, tabInstanceId); } catch (e) {}
+
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      if (empSessionChannel) empSessionChannel.close();
+      empSessionChannel = new BroadcastChannel("bangcong_single_tab_" + scopeKey);
+      empSessionChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.type === "TAKEOVER" && ev.data.tabInstanceId !== tabInstanceId) {
+          kickDuplicateEmployeeSession(false);
+        }
+      };
+      empSessionChannel.postMessage({ type: "TAKEOVER", tabInstanceId });
+    } catch (e) {}
+  }
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "app_active_tab_" + scopeKey && e.newValue && e.newValue !== tabInstanceId) {
+      kickDuplicateEmployeeSession(false);
+    }
+    if (isEmp && e.key === "app_active_session_" + currentAuthEmpId && e.newValue) {
+      const mySess = sessionStorage.getItem("app_tab_session_id");
+      if (mySess && e.newValue !== mySess) {
+        kickDuplicateEmployeeSession(false);
+      }
+    }
+  });
+
+  // 2. Chống đăng nhập cùng Mã số thẻ trên 2 thiết bị khác nhau (Firebase Realtime)
+  if (!isEmp) return;
   const empId = currentAuthEmpId;
   let mySessionId = sessionStorage.getItem("app_tab_session_id");
   if (!mySessionId) {
-    // Mở tab mới trực tiếp vào index.html -> tạo mã phiên mới và đá tab cũ / thiết bị cũ
     mySessionId = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
     sessionStorage.setItem("app_tab_session_id", mySessionId);
     try { localStorage.setItem("app_active_session_" + empId, mySessionId); } catch (e) {}
@@ -5666,28 +5727,6 @@ function setupSingleSessionGuard() {
     } catch (e) {}
   }
 
-  // 1. Chống mở 2 tab cùng lúc trên cùng 1 trình duyệt (BroadcastChannel)
-  if (typeof BroadcastChannel !== "undefined") {
-    try {
-      if (empSessionChannel) empSessionChannel.close();
-      empSessionChannel = new BroadcastChannel("bangcong_emp_session_" + empId);
-      empSessionChannel.onmessage = (ev) => {
-        if (ev.data && ev.data.type === "TAKEOVER" && ev.data.sessionId !== mySessionId) {
-          kickDuplicateEmployeeSession();
-        }
-      };
-      empSessionChannel.postMessage({ type: "TAKEOVER", sessionId: mySessionId });
-    } catch (e) {}
-  }
-
-  // 2. Chống đăng nhập ở tab khác trên cùng trình duyệt (storage event)
-  window.addEventListener("storage", (e) => {
-    if (e.key === "app_active_session_" + empId && e.newValue && e.newValue !== mySessionId) {
-      kickDuplicateEmployeeSession();
-    }
-  });
-
-  // 3. Chống đăng nhập ở thiết bị khác (Firebase Realtime EventSource riêng cho activeEmpSessions)
   try {
     if (empSessionEventSource) empSessionEventSource.close();
     const sessStreamUrl = `https://bangcong-463ae-default-rtdb.firebaseio.com/bangcong_data/activeEmpSessions/${encodeURIComponent(empId)}.json`;
@@ -5696,9 +5735,7 @@ function setupSingleSessionGuard() {
       try {
         const msg = JSON.parse(e.data);
         if (msg && msg.path === "/" && typeof msg.data === "string" && msg.data && msg.data !== mySessionId) {
-          localStorage.removeItem("app_auth_role");
-          localStorage.removeItem("app_auth_empid");
-          kickDuplicateEmployeeSession();
+          kickDuplicateEmployeeSession(true);
         }
       } catch (err) {}
     });

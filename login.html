@@ -209,14 +209,14 @@
         }
       })();
 
-      // Nếu đã đăng nhập hợp lệ thì chuyển thẳng vào index.html (trừ khi vừa bị đá phiên)
+      // Chỉ tự chuyển thẳng vào index.html nếu CHÍNH TAB NÀY đã đăng nhập (cho phép mở tab mới đăng nhập tài khoản khác)
       (function checkExistingSession() {
         const params = new URLSearchParams(window.location.search);
         if (params.get("reason") === "kicked") return;
-        const role = localStorage.getItem("app_auth_role");
-        const empId = localStorage.getItem("app_auth_empid");
+        const role = sessionStorage.getItem("app_auth_role");
+        const empId = sessionStorage.getItem("app_auth_empid");
         if (role === "admin") {
-          const loginAt = parseInt(localStorage.getItem("app_admin_login_at") || "0", 10);
+          const loginAt = parseInt(sessionStorage.getItem("app_admin_login_at") || localStorage.getItem("app_admin_login_at") || "0", 10);
           if (loginAt > 0 && (Date.now() - loginAt) < ADMIN_SESSION_TTL_MS) {
             window.location.replace("index.html");
           }
@@ -312,11 +312,13 @@
         if (matched) {
           const newSessionId = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
           localStorage.setItem("app_storage_version", "20261121_V5_PURGE_MOBILE");
+          sessionStorage.setItem("app_auth_role", "employee");
+          sessionStorage.setItem("app_auth_empid", matched.id);
+          sessionStorage.setItem("app_tab_session_id", newSessionId);
           localStorage.setItem("app_auth_role", "employee");
           localStorage.setItem("app_auth_empid", matched.id);
           localStorage.setItem("app_current_emp_id", matched.id);
           localStorage.setItem("app_active_session_" + matched.id, newSessionId);
-          sessionStorage.setItem("app_tab_session_id", newSessionId);
 
           // Ghi đè phiên hoạt động lên Firebase để tự động đăng xuất thiết bị khác đang dùng cùng mã thẻ
           try {
@@ -352,11 +354,15 @@
               body: JSON.stringify({ pass_hash: inputHash })
             });
             if (resp.ok) {
+              const nowTs = String(Date.now());
               localStorage.removeItem("app_admin_failed_attempts");
               localStorage.removeItem("app_admin_lock_until");
+              sessionStorage.setItem("app_auth_role", "admin");
+              sessionStorage.removeItem("app_auth_empid");
+              sessionStorage.setItem("app_admin_login_at", nowTs);
               localStorage.setItem("app_auth_role", "admin");
               localStorage.removeItem("app_auth_empid");
-              localStorage.setItem("app_admin_login_at", String(Date.now()));
+              localStorage.setItem("app_admin_login_at", nowTs);
               window.location.replace("index.html");
               return;
             } else {
@@ -378,11 +384,15 @@
 
         const expectedHash = localStorage.getItem("app_admin_pass_hash") || DEFAULT_ADMIN_PASS_HASH;
         if (inputHash === expectedHash) {
+          const nowTs = String(Date.now());
           localStorage.removeItem("app_admin_failed_attempts");
           localStorage.removeItem("app_admin_lock_until");
+          sessionStorage.setItem("app_auth_role", "admin");
+          sessionStorage.removeItem("app_auth_empid");
+          sessionStorage.setItem("app_admin_login_at", nowTs);
           localStorage.setItem("app_auth_role", "admin");
           localStorage.removeItem("app_auth_empid");
-          localStorage.setItem("app_admin_login_at", String(Date.now()));
+          localStorage.setItem("app_admin_login_at", nowTs);
           window.location.replace("index.html");
         } else {
           const fails = parseInt(localStorage.getItem("app_admin_failed_attempts") || "0", 10) + 1;
@@ -438,12 +448,16 @@
         }
 
         if (ok) {
+          const nowTs = String(Date.now());
           localStorage.removeItem("app_admin_failed_attempts");
           localStorage.removeItem("app_admin_lock_until");
           if (usedTemp) localStorage.removeItem("app_admin_recovery_hash");
+          sessionStorage.setItem("app_auth_role", "admin");
+          sessionStorage.removeItem("app_auth_empid");
+          sessionStorage.setItem("app_admin_login_at", nowTs);
           localStorage.setItem("app_auth_role", "admin");
           localStorage.removeItem("app_auth_empid");
-          localStorage.setItem("app_admin_login_at", String(Date.now()));
+          localStorage.setItem("app_admin_login_at", nowTs);
           window.location.replace("index.html");
         } else {
           errText.innerText = "Mã Khôi Phục không đúng hoặc đã hết hiệu lực!";
