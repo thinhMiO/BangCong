@@ -4857,6 +4857,10 @@ const FIREBASE_DB_URL = "https://bangcong-463ae-default-rtdb.firebaseio.com/bang
 
 let firebaseSyncTimer = null;
 let firebaseEventSource = null;
+let empSessionEventSource = null;
+let empSessionChannel = null;
+let cloudGoldDataCache = {};
+let cloudFinanceDataCache = {};
 
 function updateCloudBadge(online, text) {
   const badge = document.getElementById("backendStatusBadge");
@@ -4930,35 +4934,49 @@ async function pushToFirebase(silent = false) {
       });
     });
 
-    // Gom thêm dữ liệu Quản Lý Mua Vàng (gold_data_*) & Quản Lý Thu Chi (finance_data_*) theo từng nhân viên
-    const goldDataMap = {};
-    const financeDataMap = {};
+    // Gom dữ liệu Quản Lý Mua Vàng & Quản Lý Thu Chi: luôn bảo toàn bản từ Cloud nếu máy hiện tại chưa có
+    const goldDataMap = Object.assign({}, cloudGoldDataCache);
+    const financeDataMap = Object.assign({}, cloudFinanceDataCache);
     employeesList.forEach(emp => {
       try {
         const gRaw = localStorage.getItem("gold_data_" + emp.id);
-        if (gRaw) goldDataMap[emp.id] = JSON.parse(gRaw);
+        if (gRaw) {
+          const gObj = JSON.parse(gRaw);
+          if (gObj && typeof gObj === "object") goldDataMap[emp.id] = gObj;
+        }
       } catch (e) {}
       try {
         const fRaw = localStorage.getItem("finance_data_" + emp.id);
-        if (fRaw) financeDataMap[emp.id] = JSON.parse(fRaw);
+        if (fRaw) {
+          const fObj = JSON.parse(fRaw);
+          if (fObj && typeof fObj === "object") {
+            // Nếu bản local chưa có monthlyPlans nhưng bản Cloud đang có, giữ lại monthlyPlans của Cloud
+            const prevCloudF = cloudFinanceDataCache[emp.id];
+            if (prevCloudF && prevCloudF.monthlyPlans && Object.keys(prevCloudF.monthlyPlans).length > 0 &&
+                (!fObj.monthlyPlans || Object.keys(fObj.monthlyPlans).length === 0)) {
+              fObj.monthlyPlans = prevCloudF.monthlyPlans;
+            }
+            financeDataMap[emp.id] = fObj;
+          }
+        }
       } catch (e) {}
     });
 
     const payload = {
       updatedAt: Date.now(),
-      version: "2.1_full_sync",
+      version: "2.2_safe_patch_sync",
       currentYear: currentYear,
       currentEmpId: currentEmpId,
       employees: employeesList,
       employeesData: employeesDataStore,
-      goldData: goldDataMap,
-      financeData: financeDataMap,
       adminPassHash: getStoredAdminPassHash(),
       adminRecoveryHash: getStoredAdminRecoveryHash()
     };
+    if (Object.keys(goldDataMap).length > 0) payload.goldData = goldDataMap;
+    if (Object.keys(financeDataMap).length > 0) payload.financeData = financeDataMap;
 
     const resp = await fetch(FIREBASE_DB_URL, {
-      method: "PUT",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
@@ -5079,11 +5097,13 @@ async function pullFromFirebase(silent = false) {
 
     // 2b. Đồng bộ dữ liệu Quản Lý Mua Vàng & Quản Lý Thu Chi theo từng nhân viên
     if (data.goldData && typeof data.goldData === "object") {
+      cloudGoldDataCache = Object.assign({}, data.goldData);
       Object.keys(data.goldData).forEach(empId => {
         try { localStorage.setItem("gold_data_" + empId, JSON.stringify(data.goldData[empId])); } catch (e) {}
       });
     }
     if (data.financeData && typeof data.financeData === "object") {
+      cloudFinanceDataCache = Object.assign({}, data.financeData);
       Object.keys(data.financeData).forEach(empId => {
         try { localStorage.setItem("finance_data_" + empId, JSON.stringify(data.financeData[empId])); } catch (e) {}
       });
@@ -5192,6 +5212,7 @@ function listenFirebaseRealtime() {
             }
 
             if (cloud.goldData && typeof cloud.goldData === "object") {
+              cloudGoldDataCache = Object.assign({}, cloud.goldData);
               Object.keys(cloud.goldData).forEach(empId => {
                 try { localStorage.setItem("gold_data_" + empId, JSON.stringify(cloud.goldData[empId])); } catch (e) {}
               });
@@ -5200,6 +5221,7 @@ function listenFirebaseRealtime() {
               }
             }
             if (cloud.financeData && typeof cloud.financeData === "object") {
+              cloudFinanceDataCache = Object.assign({}, cloud.financeData);
               Object.keys(cloud.financeData).forEach(empId => {
                 try { localStorage.setItem("finance_data_" + empId, JSON.stringify(cloud.financeData[empId])); } catch (e) {}
               });
@@ -5614,6 +5636,75 @@ function setupAntiInspectProtection() {
   }, true);
 }
 
+function kickDuplicateEmployeeSession() {
+  if (empSessionEventSource) { try { empSessionEventSource.close(); } catch (e) {} empSessionEventSource = null; }
+  if (empSessionChannel) { try { empSessionChannel.close(); } catch (e) {} empSessionChannel = null; }
+  sessionStorage.removeItem("app_tab_session_id");
+  // Chỉ xóa cờ đăng nhập cục bộ nếu tab hiện tại đang bị đá, chuyển thẳng sang trang đăng nhập kèm cảnh báo
+  currentAuthRole = null;
+  currentAuthEmpId = null;
+  window.currentAuthRole = null;
+  window.currentAuthEmpId = null;
+  window.location.replace("login.html?reason=kicked");
+}
+
+function setupSingleSessionGuard() {
+  if (currentAuthRole !== "employee" || !currentAuthEmpId) return;
+  const empId = currentAuthEmpId;
+  let mySessionId = sessionStorage.getItem("app_tab_session_id");
+  if (!mySessionId) {
+    // Mở tab mới trực tiếp vào index.html -> tạo mã phiên mới và đá tab cũ / thiết bị cũ
+    mySessionId = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+    sessionStorage.setItem("app_tab_session_id", mySessionId);
+    try { localStorage.setItem("app_active_session_" + empId, mySessionId); } catch (e) {}
+    try {
+      fetch("https://bangcong-463ae-default-rtdb.firebaseio.com/bangcong_data/activeEmpSessions.json", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [empId]: mySessionId })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  // 1. Chống mở 2 tab cùng lúc trên cùng 1 trình duyệt (BroadcastChannel)
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      if (empSessionChannel) empSessionChannel.close();
+      empSessionChannel = new BroadcastChannel("bangcong_emp_session_" + empId);
+      empSessionChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.type === "TAKEOVER" && ev.data.sessionId !== mySessionId) {
+          kickDuplicateEmployeeSession();
+        }
+      };
+      empSessionChannel.postMessage({ type: "TAKEOVER", sessionId: mySessionId });
+    } catch (e) {}
+  }
+
+  // 2. Chống đăng nhập ở tab khác trên cùng trình duyệt (storage event)
+  window.addEventListener("storage", (e) => {
+    if (e.key === "app_active_session_" + empId && e.newValue && e.newValue !== mySessionId) {
+      kickDuplicateEmployeeSession();
+    }
+  });
+
+  // 3. Chống đăng nhập ở thiết bị khác (Firebase Realtime EventSource riêng cho activeEmpSessions)
+  try {
+    if (empSessionEventSource) empSessionEventSource.close();
+    const sessStreamUrl = `https://bangcong-463ae-default-rtdb.firebaseio.com/bangcong_data/activeEmpSessions/${encodeURIComponent(empId)}.json`;
+    empSessionEventSource = new EventSource(sessStreamUrl);
+    empSessionEventSource.addEventListener("put", (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg && msg.path === "/" && typeof msg.data === "string" && msg.data && msg.data !== mySessionId) {
+          localStorage.removeItem("app_auth_role");
+          localStorage.removeItem("app_auth_empid");
+          kickDuplicateEmployeeSession();
+        }
+      } catch (err) {}
+    });
+  } catch (e) {}
+}
+
 // Khởi chạy khi tải trang
 window.addEventListener("DOMContentLoaded", async () => {
   setupAntiInspectProtection();
@@ -5625,6 +5716,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setupMobileResponsiveControls();
   setupAuthenticationControls();
   checkAuthentication();
+  setupSingleSessionGuard();
   await checkBackendStatus();
   // 1. Nạp từ CSDL / localStorage tách biệt theo nhân viên hiện tại (currentEmpId)
   await loadAllMonthsFromBackendOrStorage(currentYear, currentEmpId);

@@ -45,6 +45,10 @@
 
     <!-- FORM 1: NHÂN VIÊN CHỈ NHẬP MÃ SỐ THẺ -->
     <form id="formLoginEmployee" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm">
+      <div id="loginKickedNotice" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 font-semibold text-xs flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation shrink-0 text-amber-600"></i>
+        <span>Tài khoản này vừa được đăng nhập ở thiết bị hoặc tab khác. Phiên trước đó đã tự động đăng xuất!</span>
+      </div>
       <div id="loginEmpError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
         <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
         <span id="loginEmpErrorText">Mã số thẻ không đúng!</span>
@@ -197,8 +201,18 @@
         return [{ id: "emp_default", name: "Nguyễn Công Thịnh", cardId: "0838" }];
       }
 
-      // Nếu đã đăng nhập hợp lệ thì chuyển thẳng vào index.html
+      // Hiển thị thông báo nếu bị đăng xuất do thiết bị/tab khác đăng nhập cùng mã thẻ
+      (function checkKickedReason() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("reason") === "kicked") {
+          document.getElementById("loginKickedNotice")?.classList.remove("hidden");
+        }
+      })();
+
+      // Nếu đã đăng nhập hợp lệ thì chuyển thẳng vào index.html (trừ khi vừa bị đá phiên)
       (function checkExistingSession() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("reason") === "kicked") return;
         const role = localStorage.getItem("app_auth_role");
         const empId = localStorage.getItem("app_auth_empid");
         if (role === "admin") {
@@ -207,7 +221,11 @@
             window.location.replace("index.html");
           }
         } else if (role === "employee" && empId && getEmployeesList().some(e => e.id === empId)) {
-          window.location.replace("index.html");
+          const myTabSess = sessionStorage.getItem("app_tab_session_id");
+          const activeSess = localStorage.getItem("app_active_session_" + empId);
+          if (myTabSess && activeSess && myTabSess === activeSess) {
+            window.location.replace("index.html");
+          }
         }
       })();
 
@@ -292,10 +310,24 @@
         const list = getEmployeesList();
         const matched = list.find(emp => (emp.cardId || "").toString().trim().toLowerCase() === inputCard);
         if (matched) {
+          const newSessionId = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
           localStorage.setItem("app_storage_version", "20261121_V5_PURGE_MOBILE");
           localStorage.setItem("app_auth_role", "employee");
           localStorage.setItem("app_auth_empid", matched.id);
           localStorage.setItem("app_current_emp_id", matched.id);
+          localStorage.setItem("app_active_session_" + matched.id, newSessionId);
+          sessionStorage.setItem("app_tab_session_id", newSessionId);
+
+          // Ghi đè phiên hoạt động lên Firebase để tự động đăng xuất thiết bị khác đang dùng cùng mã thẻ
+          try {
+            const sessUrl = "https://bangcong-463ae-default-rtdb.firebaseio.com/bangcong_data/activeEmpSessions.json";
+            await fetch(sessUrl, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ [matched.id]: newSessionId })
+            });
+          } catch (e) {}
+
           window.location.replace("index.html");
         } else {
           errBox.classList.remove("hidden");
