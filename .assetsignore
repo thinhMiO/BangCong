@@ -1,0 +1,10 @@
+server.py
+database.sqlite
+requirements.txt
+*.bat
+*.xlsx
+README.md
+.gitignore
+gold/schema.sql
+wrangler.jsonc
+.assetsignore
