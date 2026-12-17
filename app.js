@@ -1381,8 +1381,16 @@ function checkAuthentication() {
       localStorage.removeItem("app_admin_login_at");
       showAuthModal();
     }
-  } else if (savedRole === "employee" && savedEmpId && employeesList.some(e => e.id === savedEmpId)) {
-    setAuthRole("employee", savedEmpId);
+  } else if (savedRole === "employee" && savedEmpId) {
+    if (employeesList.some(e => e.id === savedEmpId)) {
+      setAuthRole("employee", savedEmpId);
+    } else {
+      // Giữ tạm phiên trong lúc chờ pullFromFirebase tải danh sách nhân viên mới nhất
+      currentAuthRole = "employee";
+      currentAuthEmpId = savedEmpId;
+      window.currentAuthRole = currentAuthRole;
+      window.currentAuthEmpId = currentAuthEmpId;
+    }
   } else {
     showAuthModal();
   }
@@ -3772,10 +3780,10 @@ window.switchYear = async function(newYear, targetMonth = null) {
   newYear = parseInt(newYear);
   if (newYear === currentYear) return;
 
-  // 1. Lưu năm hiện tại trước khi chuyển
+  // 1. Lưu năm hiện tại trước khi chuyển (chờ lưu xong mới đổi currentYear để không ghi nhầm sang năm mới)
   saveCurrentMonthInputsToConfigStore();
   saveYearToMemoryAndStorage(currentYear);
-  flushAutoSave();
+  await flushAutoSave();
 
   // 2. Lấy cấu hình lương mới nhất của năm cũ (ưu tiên tháng 12 của năm cũ)
   const latestSalaryCfg = getLatestSalaryConfigForEmployee(currentEmpId, currentYear, 12);
@@ -3879,11 +3887,11 @@ function renderVisualChart(data) {
   });
 }
 
-function flushAutoSave() {
+async function flushAutoSave() {
   clearTimeout(autoSaveTimer);
   if (typeof firebaseSyncTimer !== "undefined") clearTimeout(firebaseSyncTimer);
-  saveCurrentMonthToBackend(true);
-  if (typeof pushToFirebase === "function") pushToFirebase(true);
+  await saveCurrentMonthToBackend(true);
+  if (typeof pushToFirebase === "function") await pushToFirebase(true);
 }
 
 window.goToMonth = function(m) {
@@ -4779,14 +4787,18 @@ function collectConfigPayload() {
 
 async function saveCurrentMonthToBackend(silent = false, empId) {
   const targetEmpId = empId || currentEmpId || "emp_default";
-  // Lưu vào localStorage tách biệt theo nhân viên
-  writeAttStorage(currentYear, currentMonth, monthlyStore[currentMonth] || {}, targetEmpId);
+  const snapYear = currentYear;
+  const snapMonth = currentMonth;
+  const snapDays = JSON.parse(JSON.stringify(monthlyStore[snapMonth] || {}));
+
+  // Lưu vào localStorage tách biệt theo nhân viên (dùng snapYear/snapMonth để không bị lệch khi đổi năm/tháng)
+  writeAttStorage(snapYear, snapMonth, snapDays, targetEmpId);
   const cfgPayload = collectConfigPayload();
   cfgPayload.emp_id = targetEmpId;
-  writeCfgStorage(currentYear, currentMonth, cfgPayload, targetEmpId);
+  writeCfgStorage(snapYear, snapMonth, cfgPayload, targetEmpId);
 
   // Sync vào allYearsStore và employeesDataStore
-  saveYearToMemoryAndStorage(currentYear);
+  saveYearToMemoryAndStorage(snapYear);
 
   if (!isBackendConnected) {
     if (!silent) showToast("Đã lưu dữ liệu vào trình duyệt (Offline)", "info");
@@ -4795,19 +4807,19 @@ async function saveCurrentMonthToBackend(silent = false, empId) {
 
   try {
     // 1. Save attendance to SQLite with emp_id
-    const attResp = await fetch(`${API_BASE}/api/attendance/${currentYear}/${currentMonth}?emp_id=${encodeURIComponent(targetEmpId)}`, {
+    const attResp = await fetch(`${API_BASE}/api/attendance/${snapYear}/${snapMonth}?emp_id=${encodeURIComponent(targetEmpId)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         emp_id: targetEmpId,
-        year: currentYear,
-        month: currentMonth,
-        days: monthlyStore[currentMonth] || {}
+        year: snapYear,
+        month: snapMonth,
+        days: snapDays
       })
     });
 
     // 2. Save salary config to SQLite with emp_id
-    const cfgResp = await fetch(`${API_BASE}/api/config/${currentYear}/${currentMonth}?emp_id=${encodeURIComponent(targetEmpId)}`, {
+    const cfgResp = await fetch(`${API_BASE}/api/config/${snapYear}/${snapMonth}?emp_id=${encodeURIComponent(targetEmpId)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cfgPayload)
@@ -5623,6 +5635,10 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   // 2. Tự động đồng bộ 2 chiều với Firebase Realtime Cloud (Máy tính ↔ Điện thoại)
   await pullFromFirebase(true);
+  if (currentAuthRole === "employee" && currentAuthEmpId && !employeesList.some(e => e.id === currentAuthEmpId)) {
+    logoutAuth();
+    return;
+  }
   syncMonthYearUI();
   listenFirebaseRealtime();
   startRealtimeMonthSync();

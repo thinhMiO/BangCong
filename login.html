@@ -292,6 +292,7 @@
         const list = getEmployeesList();
         const matched = list.find(emp => (emp.cardId || "").toString().trim().toLowerCase() === inputCard);
         if (matched) {
+          localStorage.setItem("app_storage_version", "20261121_V5_PURGE_MOBILE");
           localStorage.setItem("app_auth_role", "employee");
           localStorage.setItem("app_auth_empid", matched.id);
           localStorage.setItem("app_current_emp_id", matched.id);
