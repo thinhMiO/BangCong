@@ -179,6 +179,43 @@
     return state.funds.find(f => f.id === id)?.name || "---";
   }
 
+  function shiftYM(ym, deltaMonths) {
+    const parts = String(ym || U().currentYM()).split("-").map(Number);
+    const y = parts[0] || new Date().getFullYear();
+    const m = parts[1] || (new Date().getMonth() + 1);
+    const d = new Date(y, m - 1 + deltaMonths, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function renderMonthStepper(inputId, ym, mutedCls) {
+    const isDark = state?.settings?.theme === "dark";
+    const wrapCls = isDark
+      ? "bg-[#0B1120] border-slate-700"
+      : "bg-white border-[#CBD5E1]";
+    const btnCls = isDark
+      ? "text-slate-400 hover:text-white hover:bg-slate-800"
+      : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]";
+    return `
+      <div class="inline-flex items-center gap-2">
+        <span class="${mutedCls} text-xs hidden sm:inline">Tháng:</span>
+        <div class="inline-flex items-center rounded-lg border ${wrapCls} p-0.5">
+          <button type="button" data-fin-month-step="-1"
+            class="w-7 h-7 flex items-center justify-center rounded-md ${btnCls} transition cursor-pointer"
+            title="Lùi 1 tháng">
+            <i class="fa-solid fa-chevron-left text-[11px]"></i>
+          </button>
+          <input type="month" id="${inputId}" value="${ym}"
+            class="px-2 py-1 bg-transparent border-0 text-xs font-semibold tabular-nums outline-none cursor-pointer ${isDark ? "text-slate-100" : "text-[#0F172A]"}">
+          <button type="button" data-fin-month-step="1"
+            class="w-7 h-7 flex items-center justify-center rounded-md ${btnCls} transition cursor-pointer"
+            title="Tiếp 1 tháng">
+            <i class="fa-solid fa-chevron-right text-[11px]"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     const root = getContainer();
     if (!root) return;
@@ -314,10 +351,7 @@
       <div class="space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="font-bold text-base">Tổng quan tháng <span class="text-[#0F766E] tabular-nums">${dashFilterYM}</span></div>
-          <label class="flex items-center gap-2">
-            <span class="${mutedCls}">Tháng:</span>
-            <input type="month" id="finDashMonth" value="${dashFilterYM}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
-          </label>
+          ${renderMonthStepper("finDashMonth", dashFilterYM, mutedCls)}
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -389,6 +423,11 @@
 
     return `
       <div class="space-y-5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold text-base">Thu nhập tháng <span class="text-[#0F766E] tabular-nums">${ym}</span></div>
+          ${renderMonthStepper("finIncMonth", ym, mutedCls)}
+        </div>
+
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
           <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Thu hôm nay</span><b class="text-base text-[#059669] mt-1 block">${U().formatVND(stats.dayTotal)}</b></div>
           <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Thu tháng ${ym}</span><b class="text-base text-[#059669] mt-1 block">${U().formatVND(stats.monthTotal)}</b></div>
@@ -501,10 +540,7 @@
       <div class="space-y-5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-bold text-base">Chi tiêu tháng <span class="text-[#0F766E] tabular-nums">${ym}</span></div>
-          <label class="flex items-center gap-2">
-            <span class="${mutedCls}">Tháng:</span>
-            <input type="month" id="finExpMonth" value="${ym}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
-          </label>
+          ${renderMonthStepper("finExpMonth", ym, mutedCls)}
         </div>
 
         <!-- 3 THẺ TÓM TẮT -->
@@ -710,7 +746,7 @@
       <div class="space-y-5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-base">Tách ngân sách tháng <span class="text-[#0F766E] tabular-nums">${dashFilterYM}</span></h3>
-          <input type="month" id="finPlanMonth" value="${dashFilterYM}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
+          ${renderMonthStepper("finPlanMonth", dashFilterYM, mutedCls)}
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
@@ -1038,10 +1074,10 @@
       <div class="space-y-4 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm">Báo cáo tài chính & So sánh tháng ${dashFilterYM} vs ${pYM}</h3>
-          <div class="flex gap-2">
-            <input type="month" id="finRepMonth" value="${dashFilterYM}" class="px-2.5 py-1.5 rounded-lg border ${inputCls}">
-            <button type="button" data-fin-action="export-excel" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Xuất Excel</button>
-            <button type="button" data-fin-action="print" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">In / PDF</button>
+          <div class="flex flex-wrap items-center gap-2">
+            ${renderMonthStepper("finRepMonth", dashFilterYM, mutedCls)}
+            <button type="button" data-fin-action="export-excel" class="px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">Xuất Excel</button>
+            <button type="button" data-fin-action="print" class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-500/5 font-semibold transition">In / PDF</button>
           </div>
         </div>
 
@@ -1166,9 +1202,28 @@
       });
     });
 
-    ["finDashMonth", "finPlanMonth", "finRepMonth", "finExpMonth"].forEach(id => {
+    const setFinanceMonth = (newYM) => {
+      if (!newYM || newYM === dashFilterYM) return;
+      const oldYear = String(dashFilterYM || "").slice(0, 4);
+      const newYear = String(newYM).slice(0, 4);
+      dashFilterYM = newYM;
+      if (newYear && newYear !== oldYear) {
+        syncIncomesFromPayslip(false);
+      }
+      render();
+    };
+
+    root.querySelectorAll("[data-fin-month-step]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const delta = parseInt(btn.getAttribute("data-fin-month-step"), 10) || 0;
+        if (!delta) return;
+        setFinanceMonth(shiftYM(dashFilterYM, delta));
+      });
+    });
+
+    ["finDashMonth", "finIncMonth", "finPlanMonth", "finRepMonth", "finExpMonth"].forEach(id => {
       document.getElementById(id)?.addEventListener("change", (e) => {
-        if (e.target.value) { dashFilterYM = e.target.value; render(); }
+        if (e.target.value) setFinanceMonth(e.target.value);
       });
     });
 
