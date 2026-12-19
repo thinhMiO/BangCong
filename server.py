@@ -63,11 +63,16 @@ def init_db():
                 leave_type TEXT,
                 leave_paid REAL,
                 leave_unpaid REAL,
+                notes TEXT,
                 updated_at TEXT,
                 PRIMARY KEY (emp_id, year, month, day),
                 FOREIGN KEY (emp_id) REFERENCES employees(id) ON DELETE CASCADE
             )
         """)
+        try:
+            cursor.execute("ALTER TABLE attendance ADD COLUMN notes TEXT")
+        except sqlite3.OperationalError:
+            pass
         
         # Table 2: Salary Configuration with foreign key to employees & all bonus fields
         cursor.execute("""
@@ -145,6 +150,7 @@ class DayAttendance(BaseModel):
     leave_type: Optional[str] = ""
     leave_paid: Optional[float] = 0
     leave_unpaid: Optional[float] = 0
+    notes: Optional[Dict[str, str]] = None
 
 class MonthAttendancePayload(BaseModel):
     emp_id: Optional[str] = "emp_default"
@@ -356,7 +362,7 @@ def get_year_attendance(year: int, emp_id: str = Query("emp_default")):
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT month, day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid 
+            SELECT month, day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid, notes 
             FROM attendance 
             WHERE emp_id = ? AND year = ?
             ORDER BY month ASC, day ASC
@@ -367,7 +373,16 @@ def get_year_attendance(year: int, emp_id: str = Query("emp_default")):
             m = r["month"]
             if m not in months_dict:
                 months_dict[m] = {}
-            months_dict[m][r["day"]] = {
+            parsed_notes = None
+            raw_notes = r["notes"] if "notes" in r.keys() else None
+            if raw_notes:
+                try:
+                    tmp = json.loads(raw_notes)
+                    if isinstance(tmp, dict) and tmp:
+                        parsed_notes = tmp
+                except Exception:
+                    parsed_notes = None
+            row_obj = {
                 "shift": r["shift"],
                 "std": r["std"] if r["std"] is not None else "",
                 "actual": r["actual"] if r["actual"] is not None else "",
@@ -382,6 +397,9 @@ def get_year_attendance(year: int, emp_id: str = Query("emp_default")):
                 "leave_paid": r["leave_paid"] if "leave_paid" in r.keys() and r["leave_paid"] is not None else 0,
                 "leave_unpaid": r["leave_unpaid"] if "leave_unpaid" in r.keys() and r["leave_unpaid"] is not None else 0
             }
+            if parsed_notes:
+                row_obj["notes"] = parsed_notes
+            months_dict[m][r["day"]] = row_obj
         return {"emp_id": emp_id, "year": year, "months": months_dict}
 
 @app.get("/api/attendance/{year}/{month}")
@@ -389,7 +407,7 @@ def get_attendance(year: int, month: int, emp_id: str = Query("emp_default")):
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid 
+            SELECT day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid, notes 
             FROM attendance 
             WHERE emp_id = ? AND year = ? AND month = ?
             ORDER BY day ASC
@@ -398,7 +416,16 @@ def get_attendance(year: int, month: int, emp_id: str = Query("emp_default")):
         
         days_dict = {}
         for r in rows:
-            days_dict[r["day"]] = {
+            parsed_notes = None
+            raw_notes = r["notes"] if "notes" in r.keys() else None
+            if raw_notes:
+                try:
+                    tmp = json.loads(raw_notes)
+                    if isinstance(tmp, dict) and tmp:
+                        parsed_notes = tmp
+                except Exception:
+                    parsed_notes = None
+            row_obj = {
                 "shift": r["shift"],
                 "std": r["std"] if r["std"] is not None else "",
                 "actual": r["actual"] if r["actual"] is not None else "",
@@ -413,6 +440,9 @@ def get_attendance(year: int, month: int, emp_id: str = Query("emp_default")):
                 "leave_paid": r["leave_paid"] if "leave_paid" in r.keys() and r["leave_paid"] is not None else 0,
                 "leave_unpaid": r["leave_unpaid"] if "leave_unpaid" in r.keys() and r["leave_unpaid"] is not None else 0
             }
+            if parsed_notes:
+                row_obj["notes"] = parsed_notes
+            days_dict[r["day"]] = row_obj
         return {"emp_id": emp_id, "year": year, "month": month, "days": days_dict}
 
 @app.post("/api/attendance/{year}/{month}")
@@ -425,16 +455,18 @@ def save_month_attendance(year: int, month: int, payload: MonthAttendancePayload
         cursor.execute("INSERT OR IGNORE INTO employees (id, name) VALUES (?, ?)", (target_emp_id, target_emp_id))
         
         for day, item in payload.days.items():
+            notes_json = json.dumps(item.notes, ensure_ascii=False) if isinstance(item.notes, dict) and item.notes else None
             cursor.execute("""
                 INSERT OR REPLACE INTO attendance 
-                (emp_id, year, month, day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (emp_id, year, month, day, shift, std, actual, ot130, ot150, ot200, ot210, ot270, ot300, ot390, leave_type, leave_paid, leave_unpaid, notes, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 target_emp_id, year, month, int(day), item.shift or "day",
                 to_num(item.std), to_num(item.actual),
                 to_num(item.ot130), to_num(item.ot150), to_num(item.ot200),
                 to_num(item.ot210), to_num(item.ot270), to_num(item.ot300), to_num(item.ot390),
                 item.leave_type or "", to_num(item.leave_paid) or 0, to_num(item.leave_unpaid) or 0,
+                notes_json,
                 now_iso
             ))
         conn.commit()

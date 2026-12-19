@@ -29,14 +29,14 @@
   let pendingExpInvoice = null;
 
   const BUDGET_BUCKETS = [
-    { key: "living", label: "Tiền ăn uống / Sinh hoạt", short: "Ăn uống / Sinh hoạt", icon: "fa-utensils text-orange-500", spendable: true },
-    { key: "personal", label: "Tiền cá nhân (Xăng, Cà phê, Mua sắm)", short: "Cá nhân", icon: "fa-user text-purple-500", spendable: true },
-    { key: "fixed", label: "Chi cố định (Nhà, Điện, Nước...)", short: "Chi cố định", icon: "fa-file-invoice-dollar text-blue-500", spendable: true },
-    { key: "emergency", label: "Quỹ dự phòng / Y tế / Phát sinh", short: "Dự phòng", icon: "fa-shield-halved text-indigo-500", spendable: true },
-    { key: "other", label: "Khoản khác", short: "Khoản khác", icon: "fa-ellipsis text-slate-500", spendable: true },
-    { key: "familySupport", label: "Hỗ trợ gia đình", short: "Gia đình", icon: "fa-house-heart text-rose-500", spendable: false },
-    { key: "saving", label: "Tiền tiết kiệm", short: "Tiết kiệm", icon: "fa-piggy-bank text-emerald-500", spendable: false },
-    { key: "gold", label: "Tiền mua vàng", short: "Mua vàng", icon: "fa-coins text-amber-500", spendable: false }
+    { key: "living", label: "Tiền ăn uống / Sinh hoạt", short: "Ăn uống / Sinh hoạt", icon: "fa-utensils text-[#64748B]", spendable: true },
+    { key: "personal", label: "Tiền cá nhân (Xăng, Cà phê, Mua sắm)", short: "Cá nhân", icon: "fa-regular fa-user text-[#64748B]", spendable: true },
+    { key: "fixed", label: "Chi cố định (Nhà, Điện, Nước...)", short: "Chi cố định", icon: "fa-file-invoice-dollar text-[#64748B]", spendable: true },
+    { key: "emergency", label: "Quỹ dự phòng / Y tế / Phát sinh", short: "Dự phòng", icon: "fa-shield-halved text-[#64748B]", spendable: true },
+    { key: "other", label: "Khoản khác", short: "Khoản khác", icon: "fa-ellipsis text-[#64748B]", spendable: true },
+    { key: "familySupport", label: "Hỗ trợ gia đình", short: "Gia đình", icon: "fa-house text-[#64748B]", spendable: false },
+    { key: "saving", label: "Tiền tiết kiệm", short: "Tiết kiệm", icon: "fa-piggy-bank text-[#64748B]", spendable: false },
+    { key: "gold", label: "Tiền mua vàng", short: "Mua vàng", icon: "fa-coins text-[#64748B]", spendable: false }
   ];
 
   function getDefaultBudgetKey(category, group) {
@@ -189,53 +189,57 @@
     const fundData = S().computeFundBalances(state);
     const alertInfo = S().computeAlerts(state, dashFilterYM, fundData);
 
-    const shellCls = isDark ? "bg-slate-900 text-slate-100 border-slate-700" : "bg-slate-50 text-slate-900 border-slate-200";
-    const cardCls = isDark ? "bg-slate-800 border-slate-700 text-slate-100" : "bg-white border-slate-200 text-slate-900";
-    const mutedCls = isDark ? "text-slate-400" : "text-slate-500";
-    const inputCls = isDark ? "bg-slate-900 border-slate-600 text-slate-100" : "bg-white border-slate-300 text-slate-900";
+    const shellCls = isDark ? "bg-[#0B1120] text-slate-100 border-slate-800" : "bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]";
+    const cardCls = isDark ? "bg-[#111827] border-slate-800 text-slate-100" : "bg-white border-[#E2E8F0] text-[#0F172A]";
+    const mutedCls = isDark ? "text-slate-400" : "text-[#64748B]";
+    const inputCls = isDark
+      ? "bg-[#0B1120] border-slate-700 text-slate-100 placeholder-slate-500 focus:border-teal-500 outline-none"
+      : "bg-white border-[#CBD5E1] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F766E] outline-none";
 
     root.innerHTML = `
-      <div class="rounded-xl border ${shellCls} overflow-hidden shadow-sm pb-16 lg:pb-0">
-        <!-- HEADER -->
-        <div class="px-4 py-3 border-b ${isDark ? "border-slate-700 bg-slate-800" : "border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-white"} flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow">
-              <i class="fa-solid fa-wallet"></i>
+      <div class="rounded-xl border ${shellCls} overflow-hidden pb-16 lg:pb-0 transition-colors">
+        <!-- FINTECH HEADER -->
+        <div class="px-5 py-4 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg ${isDark ? "bg-emerald-950/80 text-emerald-400 border border-emerald-800/60" : "bg-[#ECFDF5] text-[#0F766E] border border-emerald-200"} flex items-center justify-center">
+              <i class="fa-solid fa-wallet text-sm"></i>
             </div>
             <div>
-              <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
-                Quản Lý Thu Chi Cá Nhân
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isDark ? "bg-emerald-900/60 text-emerald-300" : "bg-emerald-100 text-emerald-800"}">${U().escapeHtml(getEmpLabel())}</span>
+              <h2 class="font-bold text-base tracking-tight flex flex-wrap items-center gap-2">
+                <span>Quản lý thu chi</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${isDark ? "bg-slate-800 text-slate-300 border border-slate-700" : "bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]"}">${U().escapeHtml(getEmpLabel())}</span>
               </h2>
-              <p class="text-[11px] ${mutedCls}">Tháng <b>${dashFilterYM}</b> • Thu: <b class="text-emerald-600">${U().formatVND(alertInfo.totalIncome)}</b> • Chi: <b class="text-rose-600">${U().formatVND(alertInfo.totalExpense)}</b> • Còn lại: <b class="text-blue-600">${U().formatSignedVND(alertInfo.totalIncome - alertInfo.totalExpense)}</b></p>
+              <p class="text-xs ${mutedCls} mt-0.5 tabular-nums">
+                Tháng <b class="text-current">${dashFilterYM}</b> · Thu <b class="text-[#059669]">${U().formatVND(alertInfo.totalIncome)}</b> · Chi <b class="text-[#DC2626]">${U().formatVND(alertInfo.totalExpense)}</b> · Còn lại <b class="text-[#0F766E]">${U().formatSignedVND(alertInfo.totalIncome - alertInfo.totalExpense)}</b>
+              </p>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" data-fin-action="toggle-theme" class="px-2.5 py-1.5 rounded-lg border ${isDark ? "border-slate-600 bg-slate-700 text-amber-300" : "border-slate-300 bg-white text-slate-700"} text-xs font-semibold">
-              <i class="fa-solid ${isDark ? "fa-sun" : "fa-moon"}"></i> ${isDark ? "Sáng" : "Tối"}
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-fin-action="toggle-theme" class="px-2.5 py-1.5 rounded-lg border ${isDark ? "border-slate-700 bg-slate-800 text-slate-200" : "border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569]"} text-xs font-medium inline-flex items-center gap-1.5 transition">
+              <i class="fa-regular ${isDark ? "fa-sun" : "fa-moon"}"></i> ${isDark ? "Sáng" : "Tối"}
             </button>
-            <button type="button" data-fin-nav="incomes" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Ghi Thu</button>
-            <button type="button" data-fin-nav="expenses" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ Ghi Chi</button>
+            <button type="button" data-fin-nav="incomes" class="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/60 hover:bg-emerald-100/70 text-[#065F46] dark:text-emerald-300 text-xs font-semibold transition">+ Ghi thu</button>
+            <button type="button" data-fin-nav="expenses" class="px-3.5 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-semibold transition">+ Ghi chi</button>
           </div>
         </div>
 
         ${alertInfo.alerts.length ? `
-          <div class="px-4 py-2 bg-amber-500/15 border-b border-amber-400/40 text-xs space-y-1">
-            ${alertInfo.alerts.map(a => `<div class="font-semibold ${a.level === "danger" ? "text-rose-600" : "text-amber-700 dark:text-amber-300"}"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${U().escapeHtml(a.text)}</div>`).join("")}
+          <div class="px-5 py-2.5 ${isDark ? "bg-amber-950/40 border-slate-800" : "bg-[#FEFCE8] border-amber-200/80"} border-b text-xs space-y-1">
+            ${alertInfo.alerts.map(a => `<div class="font-medium flex items-center gap-2 ${a.level === "danger" ? "text-[#DC2626]" : "text-[#854D0E] dark:text-amber-300"}"><i class="fa-solid fa-circle-exclamation"></i><span>${U().escapeHtml(a.text)}</span></div>`).join("")}
           </div>
         ` : ""}
 
-        <div class="flex flex-col lg:flex-row min-h-[620px]">
-          <!-- DESKTOP SIDEBAR -->
-          <aside class="hidden lg:flex lg:w-56 shrink-0 flex-col border-r ${isDark ? "border-slate-700 bg-slate-800/50" : "border-slate-200 bg-white"} p-2.5 gap-1">
+        <div class="flex flex-col lg:flex-row min-h-[640px]">
+          <!-- SLIM TRANSPARENT DESKTOP SIDEBAR (220px, Wise/Monzo style) -->
+          <aside class="hidden lg:flex lg:w-[220px] shrink-0 flex-col border-r ${isDark ? "border-slate-800 bg-transparent" : "border-[#E2E8F0] bg-transparent"} p-3 gap-0.5">
             ${MENU.map(m => {
               const active = activePage === m.id;
               return `
                 <button type="button" data-fin-nav="${m.id}"
-                  class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 transition ${active
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : (isDark ? "text-slate-300 hover:bg-slate-700" : "text-slate-700 hover:bg-emerald-50")}">
-                  <i class="fa-solid ${m.icon} w-4 text-center"></i>
+                  class="w-full text-left px-3 py-2 rounded-lg text-[13px] flex items-center gap-2.5 transition ${active
+                    ? (isDark ? "bg-emerald-950/60 text-emerald-300 font-semibold" : "bg-[#ECFDF5] text-[#065F46] font-semibold")
+                    : (isDark ? "text-slate-400 hover:bg-slate-800/70 hover:text-slate-200 font-medium" : "text-[#475569] hover:bg-white hover:text-[#0F172A] font-medium")}">
+                  <i class="fa-solid ${m.icon} w-4 text-center text-xs ${active ? "" : "opacity-70"}"></i>
                   <span>${m.label}</span>
                 </button>
               `;
@@ -243,34 +247,34 @@
           </aside>
 
           <!-- MOBILE MENU STRIP -->
-          <div class="lg:hidden flex overflow-x-auto gap-1.5 px-3 py-2 border-b ${isDark ? "border-slate-700 bg-slate-800" : "border-slate-200 bg-white"}">
+          <div class="lg:hidden flex overflow-x-auto gap-1.5 px-3 py-2.5 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} scrollbar-none">
             ${MENU.map(m => {
               const active = activePage === m.id;
               return `
                 <button type="button" data-fin-nav="${m.id}"
-                  class="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ${active
-                    ? "bg-emerald-600 text-white"
-                    : (isDark ? "bg-slate-700 text-slate-300" : "bg-slate-100 text-slate-700")}">
-                  <i class="fa-solid ${m.icon}"></i> ${m.label}
+                  class="shrink-0 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition ${active
+                    ? (isDark ? "bg-emerald-950/70 text-emerald-300 font-semibold border border-emerald-800" : "bg-[#ECFDF5] text-[#065F46] font-semibold border border-emerald-200")
+                    : (isDark ? "text-slate-400 font-medium" : "text-[#64748B] font-medium")}">
+                  <i class="fa-solid ${m.icon} text-[11px]"></i> ${m.label}
                 </button>
               `;
             }).join("")}
           </div>
 
           <!-- MAIN CONTENT -->
-          <section class="flex-1 p-3 sm:p-5 overflow-x-hidden">
+          <section class="flex-1 p-4 sm:p-6 overflow-x-hidden">
             ${renderPage(accData, fundData, alertInfo, cardCls, mutedCls, inputCls)}
           </section>
         </div>
 
         <!-- MOBILE BOTTOM NAV -->
-        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t ${isDark ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"} flex justify-around py-1.5 shadow-lg no-print">
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t ${isDark ? "bg-[#0B1120] border-slate-800" : "bg-white border-[#E2E8F0]"} flex justify-around py-1.5 no-print">
           ${MOBILE_PRIMARY.map(id => {
             const item = MENU.find(m => m.id === id);
             const active = activePage === id;
             return `
-              <button type="button" data-fin-nav="${id}" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-semibold ${active ? "text-emerald-600" : mutedCls}">
-                <i class="fa-solid ${item.icon} text-base"></i>
+              <button type="button" data-fin-nav="${id}" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-medium ${active ? "text-[#0F766E] font-semibold" : mutedCls}">
+                <i class="fa-solid ${item.icon} text-sm"></i>
                 <span>${item.label}</span>
               </button>
             `;
@@ -307,66 +311,66 @@
     const activeBudgets = computeMonthlyBudgetProgress(dashFilterYM).filter(b => b.totalAvailable > 0 || b.spent > 0);
 
     return `
-      <div class="space-y-4">
+      <div class="space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="font-bold text-sm">Tổng quan tháng <span class="text-emerald-600">${dashFilterYM}</span></div>
+          <div class="font-bold text-base">Tổng quan tháng <span class="text-[#0F766E] tabular-nums">${dashFilterYM}</span></div>
           <label class="flex items-center gap-2">
             <span class="${mutedCls}">Tháng:</span>
-            <input type="month" id="finDashMonth" value="${dashFilterYM}" class="px-2.5 py-1.5 rounded-lg border ${inputCls}">
+            <input type="month" id="finDashMonth" value="${dashFilterYM}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
           </label>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="${mutedCls} font-semibold">Tổng thu tháng ${dashFilterYM}</div>
-            <div class="text-xl font-extrabold text-emerald-600 mt-1">${U().formatVND(alertInfo.totalIncome)}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} font-medium">Tổng thu tháng ${dashFilterYM}</div>
+            <div class="text-2xl font-bold text-[#059669] tabular-nums mt-1.5">${U().formatVND(alertInfo.totalIncome)}</div>
           </div>
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="${mutedCls} font-semibold">Tổng chi tháng ${dashFilterYM}</div>
-            <div class="text-xl font-extrabold text-rose-600 mt-1">${U().formatVND(alertInfo.totalExpense)}</div>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} font-medium">Tổng chi tháng ${dashFilterYM}</div>
+            <div class="text-2xl font-bold text-[#DC2626] tabular-nums mt-1.5">${U().formatVND(alertInfo.totalExpense)}</div>
           </div>
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="${mutedCls} font-semibold">Còn lại (Thu - Chi)</div>
-            <div class="text-xl font-extrabold ${remain >= 0 ? "text-blue-600" : "text-rose-600"} mt-1">${U().formatSignedVND(remain)}</div>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} font-medium">Còn lại (Thu − Chi)</div>
+            <div class="text-2xl font-bold tabular-nums ${remain >= 0 ? "text-[#0F766E]" : "text-[#DC2626]"} mt-1.5">${U().formatSignedVND(remain)}</div>
           </div>
         </div>
 
-        <div class="p-4 rounded-xl border ${cardCls} shadow-2xs space-y-2.5 text-xs">
+        <div class="p-5 rounded-xl border ${cardCls} space-y-3 text-xs">
           <div class="flex items-center justify-between">
-            <h3 class="font-bold text-sm">Tiến độ các khoản đã tách (${dashFilterYM})</h3>
-            <button type="button" data-fin-nav="plan" class="text-emerald-600 font-bold hover:underline">Tách tiền →</button>
+            <h3 class="font-semibold text-sm">Tiến độ các khoản đã tách (${dashFilterYM})</h3>
+            <button type="button" data-fin-nav="plan" class="text-[#0F766E] font-medium hover:underline">Tách tiền →</button>
           </div>
           ${activeBudgets.length ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               ${activeBudgets.map(b => {
                 const over = b.remaining < 0;
                 return `
-                  <div class="p-3 rounded-xl border ${over ? "border-rose-400 bg-rose-500/5" : "border-slate-200 dark:border-slate-700"} space-y-1.5">
-                    <div class="flex justify-between font-bold">
-                      <span><i class="fa-solid ${b.icon} mr-1"></i>${b.short}</span>
-                      <span class="${over ? "text-rose-600" : "text-emerald-600"}">Còn ${U().formatVND(b.remaining)}</span>
+                  <div class="p-3.5 rounded-xl border ${over ? "border-red-300 bg-red-50/40 dark:bg-red-950/20" : "border-slate-200 dark:border-slate-800"} space-y-2 tabular-nums">
+                    <div class="flex justify-between font-semibold">
+                      <span class="flex items-center gap-1.5"><i class="fa-solid ${b.icon} text-xs"></i>${b.short}</span>
+                      <span class="${over ? "text-[#DC2626]" : "text-[#059669]"}">Còn ${U().formatVND(b.remaining)}</span>
                     </div>
-                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                      <div class="h-full ${over ? "bg-rose-600" : "bg-emerald-500"}" style="width:${b.pct}%"></div>
+                    <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full ${over ? "bg-[#DC2626]" : "bg-[#0F766E]"} rounded-full" style="width:${b.pct}%"></div>
                     </div>
                     <div class="flex justify-between text-[11px] ${mutedCls}">
                       <span>Đã chi: ${U().formatVND(b.spent)}</span>
-                      <span>Tách: <b>${U().formatVND(b.allocated)}</b>${b.carryOver > 0 ? ` <span class="text-emerald-600 font-semibold">(+Dư trước: ${U().formatVND(b.carryOver)})</span>` : ""}</span>
+                      <span>Tách: <b class="text-current">${U().formatVND(b.allocated)}</b>${b.carryOver > 0 ? ` <span class="text-[#059669] font-medium">(+${U().formatVND(b.carryOver)} dư)</span>` : ""}</span>
                     </div>
                   </div>
                 `;
               }).join("")}
             </div>
-          ` : `<div class="${mutedCls}">Chưa tách tiền cho tháng ${dashFilterYM}. Bấm <b>Tách tiền</b> để chia theo % hoặc số tiền.</div>`}
+          ` : `<div class="${mutedCls}">Chưa tách tiền cho tháng ${dashFilterYM}. Chọn mục <b>Tách tiền</b> để chia theo % hoặc số tiền.</div>`}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2 p-4 rounded-xl border ${cardCls}">
-            <h3 class="font-bold text-sm mb-2">Thu nhập & Chi tiêu theo tháng</h3>
+          <div class="lg:col-span-2 p-5 rounded-xl border ${cardCls}">
+            <h3 class="font-semibold text-sm mb-3">Thu nhập &amp; chi tiêu theo tháng</h3>
             <div class="h-56"><canvas id="finChartIncomeExpense"></canvas></div>
           </div>
-          <div class="p-4 rounded-xl border ${cardCls}">
-            <h3 class="font-bold text-sm mb-2">Chi tiêu theo danh mục (${dashFilterYM})</h3>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <h3 class="font-semibold text-sm mb-3">Chi tiêu theo nhóm (${dashFilterYM})</h3>
             <div class="h-56"><canvas id="finChartExpenseCat"></canvas></div>
           </div>
         </div>
@@ -384,25 +388,25 @@
     const sorted = [...state.incomes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
     return `
-      <div class="space-y-4 text-xs">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Thu hôm nay</span><b class="text-base text-emerald-600">${U().formatVND(stats.dayTotal)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Thu tháng ${ym}</span><b class="text-base text-emerald-600">${U().formatVND(stats.monthTotal)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Thu năm ${yr}</span><b class="text-base text-blue-600">${U().formatVND(stats.yearTotal)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Trung bình / tháng</span><b class="text-base text-amber-600">${U().formatVND(stats.avgPerMonth)}</b></div>
+      <div class="space-y-5 text-xs">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Thu hôm nay</span><b class="text-base text-[#059669] mt-1 block">${U().formatVND(stats.dayTotal)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Thu tháng ${ym}</span><b class="text-base text-[#059669] mt-1 block">${U().formatVND(stats.monthTotal)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Thu năm ${yr}</span><b class="text-base text-[#0F766E] mt-1 block">${U().formatVND(stats.yearTotal)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Trung bình / tháng</span><b class="text-base mt-1 block">${U().formatVND(stats.avgPerMonth)}</b></div>
         </div>
 
-        <div class="p-4 rounded-xl border ${cardCls}">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-bold text-sm">${editObj ? "Cập nhật khoản thu" : "Thêm khoản thu nhập mới"}</h3>
-            <button type="button" data-fin-action="sync-payslip" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ từ Phiếu lương
+        <div class="p-5 rounded-xl border ${cardCls}">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <h3 class="font-semibold text-sm">${editObj ? "Cập nhật khoản thu" : "Thêm khoản thu nhập"}</h3>
+            <button type="button" data-fin-action="sync-payslip" class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-arrows-rotate text-[#0F766E] text-[11px]"></i> Đồng bộ từ Phiếu lương
             </button>
           </div>
           <form id="finFormIncome" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             <input type="date" id="incDate" value="${editObj ? editObj.date : today}" required class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="incTitle" value="${U().escapeHtml(editObj?.title || "")}" required placeholder="Tên khoản thu (VD: Lương tháng 12) *" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <input type="number" id="incAmount" value="${editObj ? editObj.amount : ""}" required min="1" placeholder="Số tiền (₫) *" class="px-3 py-2 rounded-lg border ${inputCls}">
+            <input type="number" id="incAmount" value="${editObj ? editObj.amount : ""}" required min="1" step="any" placeholder="Số tiền (₫) *" class="px-3 py-2 rounded-lg border tabular-nums ${inputCls}">
             <select id="incSource" class="px-3 py-2 rounded-lg border ${inputCls}">
               ${U().INCOME_SOURCES.map(s => `<option value="${s}" ${editObj?.source === s ? "selected" : ""}>${s}</option>`).join("")}
             </select>
@@ -410,9 +414,9 @@
               ${state.accounts.map(a => `<option value="${a.id}" ${editObj?.accountId === a.id ? "selected" : ""}>${U().escapeHtml(a.name)}</option>`).join("")}
             </select>
             <input type="text" id="incNote" value="${U().escapeHtml(editObj?.note || "")}" placeholder="Ghi chú" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <div class="sm:col-span-2 lg:col-span-3 flex gap-2">
-              <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${editObj ? "Lưu thay đổi" : "+ Thêm khoản thu"}</button>
-              ${editObj ? `<button type="button" id="btnCancelEditInc" class="px-3 py-2 rounded-lg border font-semibold">Hủy sửa</button>` : ""}
+            <div class="sm:col-span-2 lg:col-span-3 flex gap-2 pt-1">
+              <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">${editObj ? "Lưu thay đổi" : "+ Thêm khoản thu"}</button>
+              ${editObj ? `<button type="button" id="btnCancelEditInc" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">Hủy sửa</button>` : ""}
             </div>
           </form>
         </div>
@@ -420,29 +424,29 @@
         <div class="rounded-xl border ${cardCls} overflow-x-auto">
           <table class="w-full text-xs">
             <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-700 ${mutedCls} text-left">
-                <th class="p-2.5">Ngày</th><th class="p-2.5">Tên khoản thu</th><th class="p-2.5">Nguồn thu</th>
-                <th class="p-2.5">Tài khoản nhận</th><th class="p-2.5 text-right">Số tiền</th><th class="p-2.5">Ghi chú</th><th class="p-2.5 text-center">Thao tác</th>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 ${mutedCls} text-left text-[11px]">
+                <th class="p-3 font-medium">Ngày</th><th class="p-3 font-medium">Tên khoản thu</th><th class="p-3 font-medium">Nguồn thu</th>
+                <th class="p-3 font-medium">Tài khoản</th><th class="p-3 text-right font-medium">Số tiền</th><th class="p-3 font-medium">Ghi chú</th><th class="p-3 text-center font-medium">Thao tác</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
               ${sorted.length ? sorted.map(inc => `
-                <tr class="border-b border-slate-100 dark:border-slate-800">
-                  <td class="p-2.5 whitespace-nowrap">${U().formatDateVN(inc.date)}</td>
-                  <td class="p-2.5 font-bold">
+                <tr class="hover:bg-slate-500/5">
+                  <td class="p-3 whitespace-nowrap tabular-nums">${U().formatDateVN(inc.date)}</td>
+                  <td class="p-3 font-semibold">
                     ${U().escapeHtml(inc.title)}
-                    ${inc.payslipKey ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">${inc.isManualEdited ? "Phiếu lương · Đã sửa" : "Phiếu lương"}</span>` : ""}
+                    ${inc.payslipKey ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#475569] dark:text-slate-300 font-medium">${inc.isManualEdited ? "Phiếu lương · Đã sửa" : "Phiếu lương"}</span>` : ""}
                   </td>
-                  <td class="p-2.5">${U().escapeHtml(inc.source)}</td>
-                  <td class="p-2.5">${U().escapeHtml(getAccName(inc.accountId))}</td>
-                  <td class="p-2.5 text-right font-bold text-emerald-600">+${U().formatVND(inc.amount)}</td>
-                  <td class="p-2.5">${U().escapeHtml(inc.note || "---")}</td>
-                  <td class="p-2.5 text-center whitespace-nowrap space-x-1">
-                    <button type="button" data-inc-edit="${inc.id}" class="px-2 py-1 rounded bg-blue-100 text-blue-700 font-semibold">Sửa</button>
-                    <button type="button" data-inc-del="${inc.id}" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-semibold">Xóa</button>
+                  <td class="p-3">${U().escapeHtml(inc.source)}</td>
+                  <td class="p-3">${U().escapeHtml(getAccName(inc.accountId))}</td>
+                  <td class="p-3 text-right font-semibold text-[#059669] tabular-nums">+${U().formatVND(inc.amount)}</td>
+                  <td class="p-3 ${mutedCls}">${U().escapeHtml(inc.note || "—")}</td>
+                  <td class="p-3 text-center whitespace-nowrap space-x-2">
+                    <button type="button" data-inc-edit="${inc.id}" class="text-[#1D4ED8] hover:underline font-medium">Sửa</button>
+                    <button type="button" data-inc-del="${inc.id}" class="text-[#DC2626] hover:underline font-medium">Xóa</button>
                   </td>
                 </tr>
-              `).join("") : `<tr><td colspan="7" class="p-6 text-center ${mutedCls}">Chưa có khoản thu nhập nào.</td></tr>`}
+              `).join("") : `<tr><td colspan="7" class="p-8 text-center ${mutedCls}">Chưa có khoản thu nhập nào.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -450,7 +454,7 @@
     `;
   }
 
-  // 3. CHI TIÊU (Thiết kế tối giản, ghi nhanh 1 chạm)
+  // 3. CHI TIÊU (Fintech tối giản, pill icon nét mảnh, lịch sử nhóm theo ngày)
   function renderExpenses(cardCls, mutedCls, inputCls) {
     const today = U().todayISO();
     const ym = dashFilterYM;
@@ -462,14 +466,14 @@
     const monthExp = monthList.reduce((s, x) => s + U().safeNum(x.amount), 0);
 
     const quickPresets = [
-      { label: "🍜 Ăn uống", cat: "Ăn uống", title: "Ăn uống", budgetKey: "living" },
-      { label: "👤 Cá nhân", cat: "Chi phí cá nhân khác", title: "Chi tiêu cá nhân", budgetKey: "personal" },
-      { label: "⛽ Xăng xe", cat: "Đi lại, xăng xe", title: "Đổ xăng / Đi lại", budgetKey: "personal" },
-      { label: "☕ Cà phê", cat: "Cà phê, giải trí", title: "Cà phê / Giải trí", budgetKey: "personal" },
-      { label: "🏠 Điện nước / Nhà", cat: "Tiền điện nước", title: "Tiền nhà / Điện nước", budgetKey: "fixed" },
-      { label: "🛒 Mua sắm", cat: "Mua sắm", title: "Mua sắm", budgetKey: "personal" },
-      { label: "🏥 Y tế / Phát sinh", cat: "Y tế", title: "Chi phí phát sinh", budgetKey: "emergency" },
-      { label: "📦 Khoản khác", cat: "Các khoản không dự kiến", title: "Khoản khác", budgetKey: "other" }
+      { label: "Ăn uống", icon: "fa-solid fa-utensils", cat: "Ăn uống", title: "Ăn uống", budgetKey: "living" },
+      { label: "Cá nhân", icon: "fa-regular fa-user", cat: "Chi phí cá nhân khác", title: "Chi tiêu cá nhân", budgetKey: "personal" },
+      { label: "Xăng xe", icon: "fa-solid fa-gas-pump", cat: "Đi lại, xăng xe", title: "Đổ xăng / Đi lại", budgetKey: "personal" },
+      { label: "Cà phê", icon: "fa-solid fa-mug-saucer", cat: "Cà phê, giải trí", title: "Cà phê / Giải trí", budgetKey: "personal" },
+      { label: "Điện nước / Nhà", icon: "fa-regular fa-building", cat: "Tiền điện nước", title: "Tiền nhà / Điện nước", budgetKey: "fixed" },
+      { label: "Mua sắm", icon: "fa-solid fa-bag-shopping", cat: "Mua sắm", title: "Mua sắm", budgetKey: "personal" },
+      { label: "Y tế / Phát sinh", icon: "fa-solid fa-kit-medical", cat: "Y tế", title: "Chi phí phát sinh", budgetKey: "emergency" },
+      { label: "Khoản khác", icon: "fa-solid fa-ellipsis", cat: "Các khoản không dự kiến", title: "Khoản khác", budgetKey: "other" }
     ];
 
     const selectedCat = editObj?.category || "Ăn uống";
@@ -478,65 +482,69 @@
     const spendableBuckets = BUDGET_BUCKETS.filter(b => b.spendable);
     const activeBudgets = budgetProgress.filter(b => b.spendable && (b.totalAvailable > 0 || b.spent > 0));
 
+    // Nhóm lịch sử chi tiêu theo ngày
+    const groupedByDate = [];
+    const dateMap = new Map();
+    sorted.forEach(exp => {
+      const dKey = exp.date || "Không rõ ngày";
+      if (!dateMap.has(dKey)) {
+        const grp = { date: dKey, total: 0, items: [] };
+        dateMap.set(dKey, grp);
+        groupedByDate.push(grp);
+      }
+      const g = dateMap.get(dKey);
+      g.total += U().safeNum(exp.amount);
+      g.items.push(exp);
+    });
+
     return `
-      <div class="space-y-4 text-xs">
+      <div class="space-y-5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-bold text-sm">Quản lý chi tiêu tháng <span class="text-rose-600">${ym}</span></div>
+          <div class="font-bold text-base">Chi tiêu tháng <span class="text-[#0F766E] tabular-nums">${ym}</span></div>
           <label class="flex items-center gap-2">
-            <span class="${mutedCls}">Chọn tháng:</span>
-            <input type="month" id="finExpMonth" value="${ym}" class="px-2.5 py-1.5 rounded-lg border font-semibold ${inputCls}">
+            <span class="${mutedCls}">Tháng:</span>
+            <input type="month" id="finExpMonth" value="${ym}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
           </label>
         </div>
 
-        <!-- 3 THẺ TÓM TẮT NHANH -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="p-3.5 rounded-xl border ${cardCls} flex items-center justify-between shadow-2xs">
-            <div>
-              <div class="${mutedCls} text-[11px] font-medium">Chi hôm nay</div>
-              <div class="text-base sm:text-lg font-extrabold text-rose-600 mt-0.5">${U().formatVND(todayExp)}</div>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-calendar-day"></i></div>
+        <!-- 3 THẺ TÓM TẮT -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="p-4 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} text-xs font-medium">Chi hôm nay</div>
+            <div class="text-xl font-bold text-[#DC2626] tabular-nums mt-1">${U().formatVND(todayExp)}</div>
           </div>
-          <div class="p-3.5 rounded-xl border ${cardCls} flex items-center justify-between shadow-2xs">
-            <div>
-              <div class="${mutedCls} text-[11px] font-medium">Chi tháng ${ym}</div>
-              <div class="text-base sm:text-lg font-extrabold text-rose-600 mt-0.5">${U().formatVND(monthExp)}</div>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-chart-pie"></i></div>
+          <div class="p-4 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} text-xs font-medium">Tổng chi tháng ${ym}</div>
+            <div class="text-xl font-bold text-[#DC2626] tabular-nums mt-1">${U().formatVND(monthExp)}</div>
           </div>
-          <div class="p-3.5 rounded-xl border ${cardCls} flex items-center justify-between shadow-2xs">
-            <div>
-              <div class="${mutedCls} text-[11px] font-medium">Số lần chi tháng</div>
-              <div class="text-base sm:text-lg font-extrabold text-blue-600 mt-0.5">${monthList.length} lần</div>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-receipt"></i></div>
+          <div class="p-4 rounded-xl border ${cardCls}">
+            <div class="${mutedCls} text-xs font-medium">Số giao dịch</div>
+            <div class="text-xl font-bold tabular-nums mt-1">${monthList.length} <span class="text-xs font-medium ${mutedCls}">lần</span></div>
           </div>
         </div>
 
-        <!-- SỐ TIỀN CÒN LẠI CỦA TỪNG KHOẢN ĐÃ TÁCH THÁNG NÀY -->
-        <div class="p-4 rounded-2xl border ${cardCls} shadow-2xs space-y-2.5">
+        <!-- SỐ DƯ CÁC KHOẢN ĐÃ TÁCH (THANH TIẾN ĐỘ MẢNH 6PX) -->
+        <div class="p-5 rounded-xl border ${cardCls} space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm flex items-center gap-1.5">
-              <i class="fa-solid fa-wallet text-emerald-600"></i> Số dư các khoản đã tách (Tháng ${ym})
-            </h3>
-            <button type="button" data-fin-nav="plan" class="text-[11px] text-emerald-600 font-bold hover:underline">Chỉnh kế hoạch tách tiền →</button>
+            <h3 class="font-semibold text-sm">Số dư các khoản đã tách (${ym})</h3>
+            <button type="button" data-fin-nav="plan" class="text-xs text-[#0F766E] font-medium hover:underline">Chỉnh kế hoạch tách tiền →</button>
           </div>
           ${activeBudgets.length ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               ${activeBudgets.map(b => {
                 const over = b.remaining < 0;
                 return `
-                  <div class="p-3 rounded-xl border ${over ? "border-rose-400 bg-rose-500/5" : "border-slate-200 dark:border-slate-700"} space-y-1.5">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="font-bold flex items-center gap-1.5"><i class="fa-solid ${b.icon}"></i>${b.short}</span>
-                      <span class="font-extrabold ${over ? "text-rose-600" : "text-emerald-600"}">Còn: ${U().formatVND(b.remaining)}</span>
+                  <div class="p-3.5 rounded-xl border ${over ? "border-red-300 bg-red-50/40 dark:bg-red-950/20" : "border-slate-200 dark:border-slate-800"} space-y-2 tabular-nums">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid ${b.icon} text-xs"></i>${b.short}</span>
+                      <span class="font-bold ${over ? "text-[#DC2626]" : "text-[#059669]"}">Còn ${U().formatVND(b.remaining)}</span>
                     </div>
-                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                      <div class="h-full ${over ? "bg-rose-600" : "bg-emerald-500"} rounded-full" style="width:${b.pct}%"></div>
+                    <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full ${over ? "bg-[#DC2626]" : "bg-[#0F766E]"} rounded-full" style="width:${b.pct}%"></div>
                     </div>
                     <div class="flex items-center justify-between text-[11px] ${mutedCls}">
-                      <span>Đã chi: <b class="text-rose-600">${U().formatVND(b.spent)}</b></span>
-                      <span>Tách: <b>${U().formatVND(b.allocated)}</b>${b.carryOver > 0 ? ` <span class="text-emerald-600 font-semibold">+${U().formatVND(b.carryOver)} dư</span>` : ""} <button type="button" data-quick-alloc="${b.key}" class="ml-1 text-blue-600 font-bold hover:underline">Sửa</button></span>
+                      <span>Đã chi: <b class="text-[#DC2626]">${U().formatVND(b.spent)}</b></span>
+                      <span>Tách: <b class="text-current">${U().formatVND(b.allocated)}</b>${b.carryOver > 0 ? ` <span class="text-[#059669] font-medium">+${U().formatVND(b.carryOver)} dư</span>` : ""} <button type="button" data-quick-alloc="${b.key}" class="ml-1 text-[#0F766E] font-semibold hover:underline">Sửa</button></span>
                     </div>
                   </div>
                 `;
@@ -544,29 +552,27 @@
             </div>
           ` : `
             <div class="text-xs ${mutedCls}">
-              Chưa tách tiền cho tháng ${ym}. <button type="button" data-fin-nav="plan" class="text-emerald-600 font-bold underline">Vào Kế hoạch tháng để tách tiền theo % hoặc số tiền</button>.
+              Chưa tách tiền cho tháng ${ym}. <button type="button" data-fin-nav="plan" class="text-[#0F766E] font-semibold hover:underline">Vào mục Tách tiền</button> để chia ngân sách theo % hoặc số tiền.
             </div>
           `}
         </div>
 
-        <!-- FORM GHI CHI NHANH -->
-        <div class="p-4 sm:p-5 rounded-2xl border ${cardCls} shadow-sm space-y-4">
+        <!-- FORM GHI CHI TIÊU NHANH -->
+        <div class="p-5 rounded-xl border ${cardCls} space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
-              <span class="w-2 h-5 rounded-full bg-rose-600 inline-block"></span>
-              ${editObj ? "Sửa khoản chi tiêu" : "Ghi chi tiêu nhanh"}
-            </h3>
-            <span class="text-[11px] ${mutedCls}">Bước 1: Chọn loại • Bước 2: Nhập tiền • Bước 3: Lưu (tự trừ vào khoản đã tách)</span>
+            <h3 class="font-semibold text-sm">${editObj ? "Sửa khoản chi tiêu" : "Ghi chi tiêu nhanh"}</h3>
+            <span class="text-[11px] ${mutedCls}">Chọn loại · Nhập số tiền · Lưu (tự trừ vào khoản đã tách)</span>
           </div>
 
-          <!-- CHIPS CHỌN NHANH 1 CHẠM -->
-          <div class="flex flex-wrap gap-2" id="expPresetChips">
+          <!-- PILL CHỌN NHANH THANH LỊCH (KHÔNG EMOJI) -->
+          <div class="flex flex-wrap gap-1.5" id="expPresetChips">
             ${quickPresets.map(p => `
               <button type="button" data-exp-preset-cat="${p.cat}" data-exp-preset-title="${p.title}" data-exp-preset-budget="${p.budgetKey}"
-                class="exp-preset-chip px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${selectedCat === p.cat
-                  ? "bg-rose-600 text-white border-rose-600 shadow-xs"
-                  : "border-slate-300 dark:border-slate-600 hover:border-rose-400 hover:bg-rose-500/10"}">
-                ${p.label}
+                class="exp-preset-chip px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${selectedCat === p.cat
+                  ? "bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#0F766E] dark:border-[#0F766E]"
+                  : "border-[#E2E8F0] dark:border-slate-700 hover:border-[#94A3B8] hover:bg-slate-500/5"}">
+                <i class="${p.icon} text-[11px] opacity-80"></i>
+                <span>${p.label}</span>
               </button>
             `).join("")}
           </div>
@@ -574,31 +580,31 @@
           <form id="finFormExpense" class="space-y-3.5">
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div class="sm:col-span-4">
-                <label class="block font-bold mb-1 text-rose-600">Số tiền chi (₫) *</label>
+                <label class="block font-semibold mb-1 text-[#DC2626]">Số tiền chi (₫) *</label>
                 <input type="number" id="expAmount" value="${editObj ? editObj.amount : ""}" required min="1" step="any" placeholder="VD: 40000"
-                  class="w-full px-3.5 py-2.5 rounded-xl border text-base font-extrabold text-rose-600 focus:ring-2 focus:ring-rose-400 outline-none ${inputCls}">
+                  class="w-full px-3.5 py-2.5 rounded-lg border text-base font-bold text-[#DC2626] tabular-nums ${inputCls}">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                   ${[20000, 40000, 50000, 100000, 200000, 500000].map(v => `
-                    <button type="button" data-exp-quick-amt="${v}" class="px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-600 hover:bg-rose-500/10 hover:border-rose-400 text-[11px] font-semibold">
+                    <button type="button" data-exp-quick-amt="${v}" class="px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/10 text-[11px] font-medium tabular-nums transition">
                       +${v / 1000}k
                     </button>
                   `).join("")}
                 </div>
               </div>
               <div class="sm:col-span-3">
-                <label class="block font-semibold mb-1">Chi cho việc gì? *</label>
+                <label class="block font-semibold mb-1">Nội dung chi *</label>
                 <input type="text" id="expTitle" value="${U().escapeHtml(editObj?.title || "")}" required placeholder="VD: Ăn trưa, Đổ xăng..."
-                  class="w-full px-3.5 py-2.5 rounded-xl border focus:ring-2 focus:ring-rose-400 outline-none ${inputCls}">
+                  class="w-full px-3.5 py-2.5 rounded-lg border ${inputCls}">
               </div>
               <div class="sm:col-span-3">
-                <label class="block font-bold mb-1 text-emerald-700 dark:text-emerald-300">Trừ vào khoản đã tách *</label>
-                <select id="expBudgetKey" class="w-full px-3 py-2.5 rounded-xl border font-semibold focus:ring-2 focus:ring-emerald-400 outline-none ${inputCls}">
+                <label class="block font-semibold mb-1 text-[#0F766E] dark:text-emerald-400">Trừ vào khoản đã tách *</label>
+                <select id="expBudgetKey" class="w-full px-3 py-2.5 rounded-lg border font-medium ${inputCls}">
                   ${spendableBuckets.map(b => `<option value="${b.key}" ${selectedBudgetKey === b.key ? "selected" : ""}>${b.label}</option>`).join("")}
                 </select>
               </div>
               <div class="sm:col-span-2">
                 <label class="block font-semibold mb-1">Danh mục</label>
-                <select id="expCategory" class="w-full px-2.5 py-2.5 rounded-xl border focus:ring-2 focus:ring-rose-400 outline-none ${inputCls}">
+                <select id="expCategory" class="w-full px-2.5 py-2.5 rounded-lg border ${inputCls}">
                   ${Object.entries(U().EXPENSE_GROUPS).map(([grp, cats]) => `
                     <optgroup label="${grp}">
                       ${cats.map(c => `<option value="${c}" ${selectedCat === c ? "selected" : ""}>${c}</option>`).join("")}
@@ -608,12 +614,11 @@
               </div>
             </div>
 
-            <!-- TÙY CHỌN THÊM (Mặc định gọn, bấm để mở khi cần) -->
-            <details ${editObj ? "open" : ""} class="rounded-lg border border-slate-200 dark:border-slate-700 p-2.5">
-              <summary class="cursor-pointer font-semibold ${mutedCls} select-none">
-                ⚙️ Tùy chọn thêm (Ngày chi, Tài khoản, Ghi chú, Ảnh hóa đơn)
+            <details ${editObj ? "open" : ""} class="rounded-lg border border-[#E2E8F0] dark:border-slate-800 px-3.5 py-2.5">
+              <summary class="cursor-pointer font-medium ${mutedCls} select-none flex items-center gap-1.5">
+                <i class="fa-solid fa-sliders text-[11px]"></i> Tùy chọn thêm (Ngày chi, Tài khoản, Ghi chú, Hóa đơn)
               </summary>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3">
                 <label><span class="block text-[11px] ${mutedCls} mb-1">Ngày chi</span><input type="date" id="expDate" value="${editObj ? editObj.date : today}" required class="w-full px-2.5 py-2 rounded-lg border ${inputCls}"></label>
                 <label><span class="block text-[11px] ${mutedCls} mb-1">Tài khoản trừ tiền</span>
                   <select id="expAccount" class="w-full px-2.5 py-2 rounded-lg border ${inputCls}">
@@ -625,42 +630,55 @@
                     ${U().PAYMENT_METHODS.map(m => `<option value="${m}" ${editObj?.paymentMethod === m ? "selected" : ""}>${m}</option>`).join("")}
                   </select>
                 </label>
-                <label class="sm:col-span-2"><span class="block text-[11px] ${mutedCls} mb-1">Ghi chú</span><input type="text" id="expNote" value="${U().escapeHtml(editObj?.note || "")}" placeholder="Ghi chú thêm (không bắt buộc)" class="w-full px-2.5 py-2 rounded-lg border ${inputCls}"></label>
+                <label class="sm:col-span-2"><span class="block text-[11px] ${mutedCls} mb-1">Ghi chú</span><input type="text" id="expNote" value="${U().escapeHtml(editObj?.note || "")}" placeholder="Ghi chú thêm" class="w-full px-2.5 py-2 rounded-lg border ${inputCls}"></label>
                 <label><span class="block text-[11px] ${mutedCls} mb-1">Ảnh hóa đơn</span><input type="file" id="expInvoiceFile" accept="image/*" class="w-full text-[11px]"></label>
               </div>
             </details>
 
             <div class="flex flex-wrap gap-2">
-              <button type="submit" class="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-xs">
-                <i class="fa-solid fa-check mr-1"></i> ${editObj ? "Lưu thay đổi" : "Lưu khoản chi"}
+              <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold text-xs sm:text-sm transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-check text-xs"></i> ${editObj ? "Lưu thay đổi" : "Lưu khoản chi"}
               </button>
-              ${editObj ? `<button type="button" id="btnCancelEditExp" class="px-4 py-2.5 rounded-lg border font-semibold">Hủy sửa</button>` : ""}
+              ${editObj ? `<button type="button" id="btnCancelEditExp" class="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">Hủy sửa</button>` : ""}
             </div>
           </form>
         </div>
 
-        <!-- DANH SÁCH CHI TIÊU (GỌN ĐẸP) -->
-        <div class="space-y-2">
-          <div class="font-bold text-sm">Lịch sử chi tiêu gần đây (${sorted.length})</div>
-          ${sorted.length ? sorted.map(exp => `
-            <div class="p-3 rounded-xl border ${cardCls} flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="font-bold text-sm truncate">${U().escapeHtml(exp.title)}</div>
-                <div class="text-[11px] ${mutedCls}">
-                  ${U().formatDateVN(exp.date)} • <span class="font-semibold text-emerald-700 dark:text-emerald-400">Trừ: ${U().escapeHtml(getBudgetLabel(exp.budgetKey || getDefaultBudgetKey(exp.category, exp.group)))}</span> • ${U().escapeHtml(exp.category)} • ${U().escapeHtml(getAccName(exp.accountId))}
-                  ${exp.note ? `• ${U().escapeHtml(exp.note)}` : ""}
-                  ${exp.invoiceDataUrl ? `• <a href="${exp.invoiceDataUrl}" target="_blank" class="text-blue-600 font-bold underline">Xem HĐ</a>` : ""}
-                </div>
+        <!-- LỊCH SỬ CHI TIÊU NHÓM THEO NGÀY -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm">Lịch sử chi tiêu (${sorted.length})</h3>
+          </div>
+          ${groupedByDate.length ? groupedByDate.map(grp => `
+            <div class="rounded-xl border ${cardCls} overflow-hidden">
+              <div class="px-4 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold">
+                <span class="tabular-nums">${U().formatDateVN(grp.date)}</span>
+                <span class="text-[#DC2626] tabular-nums">−${U().formatVND(grp.total)}</span>
               </div>
-              <div class="text-right shrink-0 space-y-1">
-                <div class="font-extrabold text-sm text-rose-600">-${U().formatVND(exp.amount)}</div>
-                <div class="flex justify-end gap-1.5">
-                  <button type="button" data-exp-edit="${exp.id}" class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-semibold text-[11px]">Sửa</button>
-                  <button type="button" data-exp-del="${exp.id}" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold text-[11px]">Xóa</button>
-                </div>
+              <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${grp.items.map(exp => `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-500/5">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-[13px] truncate">${U().escapeHtml(exp.title)}</div>
+                      <div class="text-[11px] ${mutedCls} mt-0.5">
+                        <span class="font-medium text-[#0F766E] dark:text-emerald-400">Trừ: ${U().escapeHtml(getBudgetLabel(exp.budgetKey || getDefaultBudgetKey(exp.category, exp.group)))}</span>
+                        · ${U().escapeHtml(exp.category)} · ${U().escapeHtml(getAccName(exp.accountId))}
+                        ${exp.note ? ` · ${U().escapeHtml(exp.note)}` : ""}
+                        ${exp.invoiceDataUrl ? ` · <a href="${exp.invoiceDataUrl}" target="_blank" class="text-[#1D4ED8] font-medium hover:underline">Xem hóa đơn</a>` : ""}
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0 space-y-1">
+                      <div class="font-bold text-[13px] text-[#DC2626] tabular-nums">−${U().formatVND(exp.amount)}</div>
+                      <div class="flex justify-end gap-2 text-[11px]">
+                        <button type="button" data-exp-edit="${exp.id}" class="text-[#1D4ED8] hover:underline font-medium">Sửa</button>
+                        <button type="button" data-exp-del="${exp.id}" class="text-[#DC2626] hover:underline font-medium">Xóa</button>
+                      </div>
+                    </div>
+                  </div>
+                `).join("")}
               </div>
             </div>
-          `).join("") : `<div class="p-6 rounded-xl border ${cardCls} text-center ${mutedCls}">Chưa có khoản chi tiêu nào. Chọn 1 nút nhanh ở trên để ghi ngay!</div>`}
+          `).join("") : `<div class="p-8 rounded-xl border ${cardCls} text-center ${mutedCls}">Chưa có khoản chi tiêu nào. Chọn danh mục phía trên để ghi nhận nhanh.</div>`}
         </div>
       </div>
     `;
@@ -674,14 +692,14 @@
     const baseIncome = U().safeNum(savedPlan.expectedIncome, 0) > 0 ? U().safeNum(savedPlan.expectedIncome, 0) : actualInc;
 
     const items = [
-      { key: "familySupport", id: "plFamily", label: "Hỗ trợ gia đình", icon: "fa-house-heart text-rose-500" },
-      { key: "living", id: "plLiving", label: "Tiền sinh hoạt", icon: "fa-utensils text-orange-500" },
-      { key: "fixed", id: "plFixed", label: "Các khoản chi cố định", icon: "fa-file-invoice-dollar text-blue-500" },
-      { key: "personal", id: "plPersonal", label: "Tiền cá nhân", icon: "fa-user text-purple-500" },
-      { key: "saving", id: "plSaving", label: "Tiền tiết kiệm", icon: "fa-piggy-bank text-emerald-500" },
-      { key: "gold", id: "plGold", label: "Tiền mua vàng", icon: "fa-coins text-amber-500" },
-      { key: "emergency", id: "plEmergency", label: "Tiền dự phòng khẩn cấp", icon: "fa-shield-halved text-indigo-500" },
-      { key: "other", id: "plOther", label: "Khoản khác", icon: "fa-ellipsis text-slate-500" }
+      { key: "familySupport", id: "plFamily", label: "Hỗ trợ gia đình", icon: "fa-house text-[#64748B]" },
+      { key: "living", id: "plLiving", label: "Tiền sinh hoạt / Ăn uống", icon: "fa-utensils text-[#64748B]" },
+      { key: "fixed", id: "plFixed", label: "Các khoản chi cố định", icon: "fa-file-invoice-dollar text-[#64748B]" },
+      { key: "personal", id: "plPersonal", label: "Tiền cá nhân", icon: "fa-regular fa-user text-[#64748B]" },
+      { key: "saving", id: "plSaving", label: "Tiền tiết kiệm", icon: "fa-piggy-bank text-[#64748B]" },
+      { key: "gold", id: "plGold", label: "Tiền mua vàng", icon: "fa-coins text-[#64748B]" },
+      { key: "emergency", id: "plEmergency", label: "Tiền dự phòng khẩn cấp", icon: "fa-shield-halved text-[#64748B]" },
+      { key: "other", id: "plOther", label: "Khoản khác", icon: "fa-ellipsis text-[#64748B]" }
     ];
 
     const reserved = items.reduce((s, it) => s + U().safeNum(savedPlan[it.key], 0), 0);
@@ -689,62 +707,63 @@
     const allocatable = baseIncome - reserved;
 
     return `
-      <div class="space-y-4 text-xs">
+      <div class="space-y-5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-bold text-sm">Kế hoạch phân bổ thu chi tháng <span class="text-emerald-600">${dashFilterYM}</span></h3>
-          <input type="month" id="finPlanMonth" value="${dashFilterYM}" class="px-2.5 py-1.5 rounded-lg border ${inputCls}">
+          <h3 class="font-bold text-base">Tách ngân sách tháng <span class="text-[#0F766E] tabular-nums">${dashFilterYM}</span></h3>
+          <input type="month" id="finPlanMonth" value="${dashFilterYM}" class="px-3 py-1.5 rounded-lg border font-medium ${inputCls}">
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Tổng thu thực tế</span><b class="text-base text-emerald-600">${U().formatVND(actualInc)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Tổng chi thực tế</span><b class="text-base text-rose-600">${U().formatVND(actualExp)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Tiền còn lại (Thu - Chi)</span><b class="text-base text-blue-600">${U().formatSignedVND(actualInc - actualExp)}</b></div>
-          <div class="p-3.5 rounded-xl border ${cardCls}"><span class="${mutedCls} block">Chưa phân bổ theo kế hoạch</span><b id="plSummaryRemain" class="text-base ${allocatable >= 0 ? "text-emerald-600" : "text-rose-600"}">${U().formatSignedVND(allocatable)}</b></div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Tổng thu thực tế</span><b class="text-base text-[#059669] mt-1 block">${U().formatVND(actualInc)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Tổng chi thực tế</span><b class="text-base text-[#DC2626] mt-1 block">${U().formatVND(actualExp)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Còn lại (Thu − Chi)</span><b class="text-base text-[#0F766E] mt-1 block">${U().formatSignedVND(actualInc - actualExp)}</b></div>
+          <div class="p-4 rounded-xl border ${cardCls}"><span class="${mutedCls} block text-[11px]">Chưa phân bổ</span><b id="plSummaryRemain" class="text-base ${allocatable >= 0 ? "text-[#059669]" : "text-[#DC2626]"} mt-1 block">${U().formatSignedVND(allocatable)}</b></div>
         </div>
 
-        <div class="p-4 rounded-xl border ${cardCls} space-y-4">
+        <div class="p-5 rounded-xl border ${cardCls} space-y-4">
           <form id="finFormPlan" class="space-y-4">
-            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-end justify-between gap-3">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-700 flex flex-wrap items-end justify-between gap-3">
               <label class="flex-1 min-w-[200px]">
-                <span class="font-bold block mb-1 text-emerald-700 dark:text-emerald-300">Thu nhập cơ sở để chia % (₫)</span>
-                <input type="number" id="plExpectedIncome" value="${Math.round(baseIncome)}" min="0" step="any" class="w-full px-3 py-2 rounded-lg border font-bold text-sm ${inputCls}">
+                <span class="font-semibold block mb-1.5 text-[#0F766E] dark:text-emerald-400">Thu nhập cơ sở để chia (₫)</span>
+                <input type="number" id="plExpectedIncome" value="${Math.round(baseIncome)}" min="0" step="any" class="w-full px-3.5 py-2 rounded-lg border font-bold text-sm tabular-nums ${inputCls}">
               </label>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" id="btnPlanUseActualInc" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Lấy từ Thu nhập thực tế</button>
-                <button type="button" id="btnPlanPreset503020" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold">Chia nhanh 50/30/20</button>
-                <button type="button" id="btnPlanResetZero" class="px-3 py-2 rounded-lg border font-semibold">Đặt lại 0</button>
+                <button type="button" id="btnPlanUseActualInc" class="px-3 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold transition">Lấy thu nhập thực tế</button>
+                <button type="button" id="btnPlanPreset503020" class="px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-500/5 font-semibold transition">Tỷ lệ gợi ý</button>
+                <button type="button" id="btnPlanResetZero" class="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 ${mutedCls} hover:text-current font-medium transition">Đặt lại 0</button>
               </div>
             </div>
 
-            <div class="sticky top-0 z-10 p-3 rounded-xl border border-blue-200 dark:border-slate-600 bg-blue-50/95 dark:bg-slate-800/95 backdrop-blur-xs flex flex-wrap items-center justify-between gap-2 shadow-xs">
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm">
-                <span>Đã chia: <b id="plSummaryPct" class="${totalPct > 100 ? "text-rose-600" : "text-emerald-600"}">${totalPct.toFixed(1)}%</b> (<b id="plSummaryAmt">${U().formatVND(reserved)}</b>)</span>
-                <span>Còn lại chưa chia: <b id="plSummaryRemainBottom" class="${allocatable >= 0 ? "text-blue-600" : "text-rose-600"}">${U().formatSignedVND(allocatable)}</b> (<b id="plSummaryRemainPct">${(100 - totalPct).toFixed(1)}%</b>)</span>
+            <!-- STICKY SUMMARY BAR -->
+            <div class="sticky top-14 z-10 px-4 py-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xs flex flex-wrap items-center justify-between gap-2 shadow-xs tabular-nums">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs sm:text-[13px]">
+                <span>Đã chia: <b id="plSummaryPct" class="${totalPct > 100 ? "text-[#DC2626]" : "text-[#059669]"}">${totalPct.toFixed(1)}%</b> <span class="${mutedCls}">(<b id="plSummaryAmt" class="text-current">${U().formatVND(reserved)}</b>)</span></span>
+                <span>Còn lại chưa chia: <b id="plSummaryRemainBottom" class="${allocatable >= 0 ? "text-[#0F766E]" : "text-[#DC2626]"}">${U().formatSignedVND(allocatable)}</b> <span class="${mutedCls}">(<b id="plSummaryRemainPct">${(100 - totalPct).toFixed(1)}%</b>)</span></span>
               </div>
-              <div id="plOverWarn" class="${totalPct > 100 ? "" : "hidden"} text-rose-600 font-bold text-xs">⚠️ Vượt quá 100%!</div>
+              <div id="plOverWarn" class="${totalPct > 100 ? "" : "hidden"} text-[#DC2626] font-semibold text-xs">Vượt quá 100%</div>
             </div>
 
             <div class="text-[11px] ${mutedCls}">
-              💡 Bạn chỉ cần nhập <b>Phần trăm (%)</b> hoặc <b>Số tiền (₫)</b> — ô còn lại sẽ tự động tính theo Thu nhập cơ sở.
+              Nhập <b>Phần trăm (%)</b> hoặc <b>Số tiền (₫)</b> — ô còn lại tự động quy đổi theo Thu nhập cơ sở.
             </div>
 
-            <div class="space-y-2">
+            <div class="divide-y divide-slate-200/80 dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
               ${items.map(it => {
                 const amt = U().safeNum(savedPlan[it.key], 0);
                 const pct = baseIncome > 0 ? Number(((amt / baseIncome) * 100).toFixed(1)) : 0;
                 return `
-                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div class="sm:col-span-5 font-bold flex items-center gap-2">
-                      <i class="fa-solid ${it.icon} w-4 text-center"></i>
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center px-4 py-2.5 hover:bg-slate-500/5">
+                    <div class="sm:col-span-5 font-medium flex items-center gap-2.5">
+                      <i class="fa-solid ${it.icon} w-4 text-center text-xs"></i>
                       <span>${it.label}</span>
                     </div>
                     <div class="sm:col-span-3 flex items-center gap-1.5">
-                      <input type="number" id="${it.id}Pct" data-plan-pct="${it.id}" value="${pct}" min="0" max="100" step="0.1" placeholder="%" class="w-full px-2.5 py-1.5 rounded-lg border text-right font-semibold ${inputCls}">
-                      <span class="font-bold ${mutedCls}">%</span>
+                      <input type="number" id="${it.id}Pct" data-plan-pct="${it.id}" value="${pct}" min="0" max="100" step="0.1" placeholder="0" class="w-full px-3 py-1.5 rounded-lg border text-right font-semibold tabular-nums ${inputCls}">
+                      <span class="font-medium ${mutedCls} w-4">%</span>
                     </div>
                     <div class="sm:col-span-4 flex items-center gap-1.5">
-                      <input type="number" id="${it.id}" data-plan-amt="${it.id}" value="${Math.round(amt)}" min="0" step="any" placeholder="Số tiền (₫)" class="w-full px-2.5 py-1.5 rounded-lg border text-right font-bold ${inputCls}">
-                      <span class="font-bold ${mutedCls}">₫</span>
+                      <input type="number" id="${it.id}" data-plan-amt="${it.id}" value="${Math.round(amt)}" min="0" step="any" placeholder="0" class="w-full px-3 py-1.5 rounded-lg border text-right font-bold tabular-nums ${inputCls}">
+                      <span class="font-medium ${mutedCls} w-4">₫</span>
                     </div>
                   </div>
                 `;
@@ -752,7 +771,7 @@
             </div>
 
             <div class="flex justify-end pt-1">
-              <button type="submit" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs">Lưu kế hoạch tháng ${dashFilterYM}</button>
+              <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">Lưu kế hoạch tháng ${dashFilterYM}</button>
             </div>
           </form>
         </div>
@@ -970,33 +989,33 @@
             <option value="amt_desc" ${histFilter.sortBy === "amt_desc" ? "selected" : ""}>Số tiền lớn nhất</option>
           </select>
           <div class="flex gap-1.5">
-            <button type="button" data-fin-action="export-excel" class="flex-1 py-2 rounded-lg bg-emerald-600 text-white font-bold">Excel</button>
-            <button type="button" data-fin-action="print" class="flex-1 py-2 rounded-lg bg-rose-600 text-white font-bold">In/PDF</button>
+            <button type="button" data-fin-action="export-excel" class="flex-1 py-2 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">Excel</button>
+            <button type="button" data-fin-action="print" class="flex-1 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-500/5 font-semibold transition">In / PDF</button>
           </div>
         </div>
 
         <div class="rounded-xl border ${cardCls} overflow-x-auto">
           <table class="w-full text-xs">
             <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-700 ${mutedCls} text-left">
-                <th class="p-2.5">Ngày</th><th class="p-2.5">Nội dung</th><th class="p-2.5">Danh mục</th>
-                <th class="p-2.5 text-right">Thu</th><th class="p-2.5 text-right">Chi</th>
-                <th class="p-2.5">PT / Nội bộ</th><th class="p-2.5">Tài khoản</th><th class="p-2.5">Ghi chú</th>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 ${mutedCls} text-left text-[11px]">
+                <th class="p-3 font-medium">Ngày</th><th class="p-3 font-medium">Nội dung</th><th class="p-3 font-medium">Danh mục</th>
+                <th class="p-3 text-right font-medium">Thu</th><th class="p-3 text-right font-medium">Chi</th>
+                <th class="p-3 font-medium">PT / Nội bộ</th><th class="p-3 font-medium">Tài khoản</th><th class="p-3 font-medium">Ghi chú</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
               ${rows.length ? rows.map(r => `
-                <tr class="border-b border-slate-100 dark:border-slate-800">
-                  <td class="p-2.5 whitespace-nowrap">${U().formatDateVN(r.date)}</td>
-                  <td class="p-2.5 font-semibold">${U().escapeHtml(r.title)}</td>
-                  <td class="p-2.5">${U().escapeHtml(r.category)}</td>
-                  <td class="p-2.5 text-right font-bold text-emerald-600">${r.inAmt > 0 ? `+${U().formatVND(r.inAmt)}` : ""}</td>
-                  <td class="p-2.5 text-right font-bold text-rose-600">${r.outAmt > 0 ? `-${U().formatVND(r.outAmt)}` : ""}</td>
-                  <td class="p-2.5">${U().escapeHtml(r.method)}</td>
-                  <td class="p-2.5">${U().escapeHtml(r.account)}</td>
-                  <td class="p-2.5">${U().escapeHtml(r.note || "---")}</td>
+                <tr class="hover:bg-slate-500/5">
+                  <td class="p-3 whitespace-nowrap tabular-nums">${U().formatDateVN(r.date)}</td>
+                  <td class="p-3 font-semibold">${U().escapeHtml(r.title)}</td>
+                  <td class="p-3">${U().escapeHtml(r.category)}</td>
+                  <td class="p-3 text-right font-semibold text-[#059669] tabular-nums">${r.inAmt > 0 ? `+${U().formatVND(r.inAmt)}` : ""}</td>
+                  <td class="p-3 text-right font-semibold text-[#DC2626] tabular-nums">${r.outAmt > 0 ? `−${U().formatVND(r.outAmt)}` : ""}</td>
+                  <td class="p-3">${U().escapeHtml(r.method)}</td>
+                  <td class="p-3">${U().escapeHtml(r.account)}</td>
+                  <td class="p-3 ${mutedCls}">${U().escapeHtml(r.note || "—")}</td>
                 </tr>
-              `).join("") : `<tr><td colspan="8" class="p-6 text-center ${mutedCls}">Không có giao dịch nào.</td></tr>`}
+              `).join("") : `<tr><td colspan="8" class="p-8 text-center ${mutedCls}">Không có giao dịch nào.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1135,14 +1154,14 @@
         } else if (act === "sync-payslip") {
           const n = syncIncomesFromPayslip(true);
           render();
-          U().showFinanceToast(n > 0 ? `✅ Đã đồng bộ ${n} khoản lương từ Phiếu lương!` : "ℹ️ Dữ liệu thu nhập đã khớp với Phiếu lương hiện tại.", "info");
+          U().showFinanceToast(n > 0 ? `Đã đồng bộ ${n} khoản lương từ Phiếu lương.` : "Dữ liệu thu nhập đã khớp với Phiếu lương hiện tại.", "info");
         } else if (act === "export-json") {
           const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
           a.download = `finance_backup_${U().todayISO()}.json`;
           a.click();
-          U().showFinanceToast("✅ Đã xuất sao lưu JSON Thu Chi!");
+          U().showFinanceToast("Đã xuất bản sao lưu JSON Thu Chi.");
         }
       });
     });
@@ -1177,7 +1196,7 @@
       }
       editingIncomeId = null;
       persist("Ghi nhận thu nhập", `${obj.title} (+${U().formatVND(obj.amount)})`);
-      U().showFinanceToast("✅ Đã lưu khoản thu nhập!");
+      U().showFinanceToast("Đã lưu khoản thu nhập.");
     });
     document.getElementById("btnCancelEditInc")?.addEventListener("click", () => { editingIncomeId = null; render(); });
     root.querySelectorAll("[data-inc-edit]").forEach(b => b.addEventListener("click", () => { editingIncomeId = b.getAttribute("data-inc-edit"); render(); }));
@@ -1215,9 +1234,9 @@
     const setActiveChip = (activeCat) => {
       presetButtons.forEach(b => {
         const isAct = b.getAttribute("data-exp-preset-cat") === activeCat;
-        b.className = `exp-preset-chip px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${isAct
-          ? "bg-rose-600 text-white border-rose-600 shadow-xs"
-          : "border-slate-300 dark:border-slate-600 hover:border-rose-400 hover:bg-rose-500/10"}`;
+        b.className = `exp-preset-chip px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${isAct
+          ? "bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#0F766E] dark:border-[#0F766E]"
+          : "border-[#E2E8F0] dark:border-slate-700 hover:border-[#94A3B8] hover:bg-slate-500/5"}`;
       });
     };
     presetButtons.forEach(btn => {
@@ -1290,7 +1309,7 @@
       editingExpenseId = null;
       pendingExpInvoice = null;
       persist("Ghi nhận chi tiêu", `${obj.title} (-${U().formatVND(obj.amount)})`);
-      U().showFinanceToast("✅ Đã lưu khoản chi tiêu!");
+      U().showFinanceToast("Đã lưu khoản chi tiêu.");
     });
     document.getElementById("btnCancelEditExp")?.addEventListener("click", () => { editingExpenseId = null; render(); });
     root.querySelectorAll("[data-exp-edit]").forEach(b => b.addEventListener("click", () => { editingExpenseId = b.getAttribute("data-exp-edit"); render(); }));
@@ -1317,16 +1336,16 @@
       const elWarn = document.getElementById("plOverWarn");
       if (elPct) {
         elPct.innerText = `${sumPct.toFixed(1)}%`;
-        elPct.className = sumPct > 100 ? "text-rose-600" : "text-emerald-600";
+        elPct.className = sumPct > 100 ? "text-[#DC2626]" : "text-[#059669]";
       }
       if (elAmt) elAmt.innerText = U().formatVND(sumAmt);
       if (elRem) {
         elRem.innerText = U().formatSignedVND(remain);
-        elRem.className = `text-base ${remain >= 0 ? "text-emerald-600" : "text-rose-600"}`;
+        elRem.className = `text-base ${remain >= 0 ? "text-[#059669]" : "text-[#DC2626]"} mt-1 block`;
       }
       if (elRemBot) {
         elRemBot.innerText = U().formatSignedVND(remain);
-        elRemBot.className = remain >= 0 ? "text-blue-600" : "text-rose-600";
+        elRemBot.className = remain >= 0 ? "text-[#0F766E]" : "text-[#DC2626]";
       }
       if (elRemPct) elRemPct.innerText = `${(100 - sumPct).toFixed(1)}%`;
       if (elWarn) elWarn.classList.toggle("hidden", sumPct <= 100);
@@ -1373,7 +1392,7 @@
         baseEl.value = Math.round(actualInc);
         recalcAmountsFromPct();
       }
-      U().showFinanceToast(`✅ Đã lấy Thu nhập thực tế: ${U().formatVND(actualInc)}`);
+      U().showFinanceToast(`Đã lấy Thu nhập thực tế: ${U().formatVND(actualInc)}`);
     });
 
     document.getElementById("btnPlanPreset503020")?.addEventListener("click", () => {
@@ -1383,7 +1402,7 @@
         if (pEl) pEl.value = pct;
       });
       recalcAmountsFromPct();
-      U().showFinanceToast("✨ Đã áp dụng tỷ lệ gợi ý (tổng 100%) — bạn có thể chỉnh lại tự do!");
+      U().showFinanceToast("Đã áp dụng tỷ lệ gợi ý (tổng 100%).");
     });
 
     document.getElementById("btnPlanResetZero")?.addEventListener("click", () => {
@@ -1410,7 +1429,7 @@
         fixed: U().safeNum(document.getElementById("plFixed").value, 0)
       };
       persist("Cập nhật kế hoạch tháng", dashFilterYM);
-      U().showFinanceToast(`✅ Đã lưu kế hoạch tháng ${dashFilterYM}!`);
+      U().showFinanceToast(`Đã lưu kế hoạch tháng ${dashFilterYM}.`);
     });
 
     // Funds

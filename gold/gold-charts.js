@@ -1,6 +1,6 @@
 // ========================================================
 // GOLD CHARTS MODULE (gold-charts.js)
-// Biểu đồ Chart.js từ dữ liệu thật (không dùng số liệu giả)
+// Minimalist Private Wealth charts from real transaction data
 // ========================================================
 
 (function (global) {
@@ -68,11 +68,36 @@
   function renderAllCharts(state, portfolio, isDark = false) {
     if (typeof global.Chart === "undefined") return;
 
-    const textColor = isDark ? "#e2e8f0" : "#334155";
-    const gridColor = isDark ? "rgba(148, 163, 184, 0.15)" : "rgba(15, 23, 42, 0.08)";
+    const textColor = isDark ? "#94A3B8" : "#64748B";
+    const gridColor = isDark ? "rgba(148, 163, 184, 0.1)" : "#F1F5F9";
+    const tooltipBg = isDark ? "#1E293B" : "#0F172A";
+    const fontFamily = "'Be Vietnam Pro', -apple-system, sans-serif";
     const series = buildMonthlySeries(state);
 
-    // 1. Biểu đồ Tài sản (Vốn vs Giá trị hiện tại theo thời gian - trên Dashboard)
+    const commonPlugins = {
+      legend: {
+        labels: {
+          color: textColor,
+          boxWidth: 10,
+          boxHeight: 10,
+          usePointStyle: true,
+          pointStyle: "circle",
+          font: { family: fontFamily, size: 11, weight: "500" }
+        }
+      },
+      tooltip: {
+        backgroundColor: tooltipBg,
+        titleColor: "#F8FAFC",
+        bodyColor: "#E2E8F0",
+        padding: 10,
+        cornerRadius: 8,
+        displayColors: true,
+        titleFont: { family: fontFamily, size: 11, weight: "600" },
+        bodyFont: { family: fontFamily, size: 11 }
+      }
+    };
+
+    // 1. Asset Value vs Cost Basis over time
     const ctxAsset = document.getElementById("goldChartAssetOverview");
     if (ctxAsset) {
       destroyChart("goldChartAssetOverview");
@@ -84,17 +109,25 @@
             {
               label: "Tổng vốn lũy kế (₫)",
               data: series.labels.length ? series.cumCapArr : [0],
-              borderColor: "#64748b",
-              backgroundColor: "rgba(100, 116, 139, 0.12)",
-              tension: 0.3,
-              fill: true
+              borderColor: "#64748B",
+              backgroundColor: "rgba(100, 116, 139, 0.06)",
+              borderWidth: 2,
+              borderDash: [4, 4],
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              tension: 0.25,
+              fill: false
             },
             {
               label: "Giá trị tài sản (₫)",
               data: series.labels.length ? series.cumValArr : [0],
-              borderColor: "#d97706",
-              backgroundColor: "rgba(217, 119, 6, 0.18)",
-              tension: 0.3,
+              borderColor: "#B45309",
+              backgroundColor: isDark ? "rgba(180, 83, 9, 0.18)" : "rgba(180, 83, 9, 0.08)",
+              borderWidth: 2.2,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: "#B45309",
+              tension: 0.25,
               fill: true
             }
           ]
@@ -102,22 +135,37 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            ...commonPlugins,
+            tooltip: {
+              ...commonPlugins.tooltip,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString("vi-VN")} ₫`
+              }
+            }
+          },
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+            x: {
+              ticks: { color: textColor, font: { family: fontFamily, size: 11 } },
+              grid: { display: false },
+              border: { display: false }
+            },
             y: {
               ticks: {
                 color: textColor,
+                font: { family: fontFamily, size: 11 },
                 callback: v => Number(v).toLocaleString("vi-VN")
               },
-              grid: { color: gridColor }
+              grid: { color: gridColor },
+              border: { display: false }
             }
           }
         }
       });
     }
 
-    // 2. Biểu đồ Phân bổ vàng (Doughnut)
+    // 2. Gold Allocation Doughnut
     const ctxAlloc = document.getElementById("goldChartAllocation");
     if (ctxAlloc) {
       destroyChart("goldChartAllocation");
@@ -125,21 +173,38 @@
       const labels = active.length ? active.map(h => h.goldTypeName) : ["Chưa có vàng"];
       const values = active.length ? active.map(h => Number(h.totalChi.toFixed(4))) : [1];
       const colors = active.length
-        ? ["#f59e0b", "#d97706", "#b45309", "#fbbf24", "#78350f", "#0ea5e9"]
-        : ["#cbd5e1"];
+        ? ["#B45309", "#D97706", "#334155", "#0F766E", "#64748B", "#92400E"]
+        : [isDark ? "#334155" : "#E2E8F0"];
 
       chartInstances["goldChartAllocation"] = new global.Chart(ctxAlloc, {
         type: "doughnut",
         data: {
           labels,
-          datasets: [{ data: values, backgroundColor: colors, borderWidth: 1 }]
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderColor: isDark ? "#111827" : "#FFFFFF",
+            borderWidth: 2
+          }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          cutout: "66%",
           plugins: {
-            legend: { position: "bottom", labels: { color: textColor } },
+            legend: {
+              position: "bottom",
+              labels: {
+                color: textColor,
+                boxWidth: 9,
+                boxHeight: 9,
+                usePointStyle: true,
+                pointStyle: "circle",
+                font: { family: fontFamily, size: 11 }
+              }
+            },
             tooltip: {
+              ...commonPlugins.tooltip,
               callbacks: {
                 label: (ctx) => {
                   if (!active.length) return "Chưa có dữ liệu";
@@ -154,7 +219,7 @@
       });
     }
 
-    // 3. Biểu đồ Số lượng vàng theo tháng (Reports page)
+    // 3. Monthly Quantity (Reports page)
     const ctxQty = document.getElementById("goldChartMonthlyQty");
     if (ctxQty) {
       destroyChart("goldChartMonthlyQty");
@@ -164,33 +229,36 @@
           labels: series.labels.length ? series.labels : ["Chưa có dữ liệu"],
           datasets: [
             {
-              label: "Số lượng mua trong tháng (chỉ)",
+              label: "Mua trong tháng (chỉ)",
               data: series.labels.length ? series.monthlyChi : [0],
-              backgroundColor: "#f59e0b",
-              borderRadius: 6
+              backgroundColor: "#D97706",
+              borderRadius: 5,
+              maxBarThickness: 32
             },
             {
-              label: "Tổng vàng tích lũy (chỉ)",
+              label: "Tích lũy (chỉ)",
               data: series.labels.length ? series.cumChiArr : [0],
               type: "line",
-              borderColor: "#b45309",
-              tension: 0.3
+              borderColor: "#334155",
+              borderWidth: 2,
+              pointRadius: 3,
+              tension: 0.25
             }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: commonPlugins,
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
-            y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            x: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { display: false }, border: { display: false } },
+            y: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { color: gridColor }, border: { display: false } }
           }
         }
       });
     }
 
-    // 4. Biểu đồ Lãi / Lỗ theo tháng (Reports page)
+    // 4. Monthly Profit/Loss (Reports page)
     const ctxPL = document.getElementById("goldChartMonthlyPL");
     if (ctxPL) {
       destroyChart("goldChartMonthlyPL");
@@ -200,25 +268,36 @@
           labels: series.labels.length ? series.labels : ["Chưa có dữ liệu"],
           datasets: [
             {
-              label: "Lãi / Lỗ ước tính theo tháng (₫)",
+              label: "Lãi / Lỗ ước tính (₫)",
               data: series.labels.length ? series.monthlyPL : [0],
-              backgroundColor: series.monthlyPL.map(v => (v >= 0 ? "#10b981" : "#ef4444")),
-              borderRadius: 6
+              backgroundColor: series.monthlyPL.map(v => (v >= 0 ? "#059669" : "#DC2626")),
+              borderRadius: 5,
+              maxBarThickness: 32
             }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: {
+            ...commonPlugins,
+            tooltip: {
+              ...commonPlugins.tooltip,
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString("vi-VN")} ₫`
+              }
+            }
+          },
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+            x: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { display: false }, border: { display: false } },
             y: {
               ticks: {
                 color: textColor,
+                font: { family: fontFamily, size: 11 },
                 callback: v => Number(v).toLocaleString("vi-VN")
               },
-              grid: { color: gridColor }
+              grid: { color: gridColor },
+              border: { display: false }
             }
           }
         }

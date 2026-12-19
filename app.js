@@ -1249,9 +1249,9 @@ function applyAuthUI() {
 
   if (currentAuthRole === "admin") {
     if (badge) {
-      badge.className = "inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs";
+      badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] max-w-[165px] sm:max-w-[260px] truncate";
     }
-    if (badgeText) badgeText.innerHTML = `<i class="fa-solid fa-crown text-amber-600"></i> Quản Trị Viên (Toàn quyền)`;
+    if (badgeText) badgeText.innerHTML = `<i class="fa-solid fa-shield-halved text-[#64748B] text-[11px] mr-1"></i>Quản trị viên`;
     if (adminControls) adminControls.style.display = "flex";
     if (selEmp) selEmp.style.display = "inline-block";
     if (selEmpSummary) selEmpSummary.style.display = "inline-block";
@@ -1260,10 +1260,10 @@ function applyAuthUI() {
   } else if (currentAuthRole === "employee") {
     const emp = employeesList.find(e => e.id === currentAuthEmpId) || employeesList[0];
     if (badge) {
-      badge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-900 border border-blue-300 shadow-2xs";
+      badge.className = "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] max-w-[165px] sm:max-w-[260px] truncate";
     }
     if (badgeText) {
-      badgeText.innerHTML = `<i class="fa-solid fa-id-badge text-blue-600"></i> NV: <b>${emp.name}</b> (MST: ${emp.cardId || "---"})`;
+      badgeText.innerHTML = `<i class="fa-regular fa-id-badge text-[#64748B] text-[11px] mr-1"></i><b>${emp.name}</b> <span class="text-[#64748B] num-font">· ${emp.cardId || "---"}</span>`;
     }
     // Nhân viên không được thêm/xóa nhân viên khác, và chỉ xem hồ sơ của chính mình
     if (adminControls) adminControls.style.display = "none";
@@ -1271,11 +1271,11 @@ function applyAuthUI() {
     if (selEmpSummary) selEmpSummary.style.display = "none";
     if (empLockedLabel) {
       empLockedLabel.classList.remove("hidden");
-      empLockedLabel.innerHTML = `<i class="fa-solid fa-user-check text-blue-600 mr-1"></i>${emp.name} <span class="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">MST: ${emp.cardId || "---"}</span>`;
+      empLockedLabel.innerHTML = `${emp.name} <span class="ml-1 text-[11px] num-font font-semibold text-[#475569] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">${emp.cardId || "---"}</span>`;
     }
     if (empLockedSummaryLabel) {
       empLockedSummaryLabel.classList.remove("hidden");
-      empLockedSummaryLabel.innerHTML = `<i class="fa-solid fa-user-check text-blue-600 mr-1"></i>${emp.name} <span class="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">MST: ${emp.cardId || "---"}</span>`;
+      empLockedSummaryLabel.innerHTML = `${emp.name} <span class="ml-1 text-[11px] num-font font-semibold text-[#475569] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">${emp.cardId || "---"}</span>`;
     }
   }
 
@@ -2308,12 +2308,12 @@ function parseLeaveAndHours(val) {
 
 function getLeaveBadgeClass(code, rawVal) {
   const str = (rawVal || code || "").toString().trim().toUpperCase();
-  if (str.includes("TD")) return "bg-red-200 text-red-900 font-extrabold border-red-500";
-  if (str.includes("KL")) return "bg-slate-200 text-slate-800 font-extrabold border-slate-400";
-  if (str.includes("P")) return "bg-emerald-100 text-emerald-800 font-extrabold border-emerald-400";
-  if (str.includes("L")) return "bg-rose-100 text-rose-800 font-extrabold border-rose-400";
-  if (str.includes("NB")) return "bg-purple-100 text-purple-800 font-extrabold border-purple-400";
-  if (str.includes("N")) return "bg-amber-100 text-amber-800 font-extrabold border-amber-400";
+  if (str.includes("TD")) return "bg-red-50 text-[#DC2626] font-bold";
+  if (str.includes("KL")) return "bg-slate-100 text-[#334155] font-semibold";
+  if (str.includes("P")) return "bg-emerald-50 text-[#059669] font-semibold";
+  if (str.includes("L")) return "bg-rose-50 text-[#DC2626] font-semibold";
+  if (str.includes("NB")) return "bg-indigo-50 text-indigo-700 font-semibold";
+  if (str.includes("N")) return "bg-amber-50 text-amber-800 font-semibold";
   return "";
 }
 
@@ -2342,6 +2342,9 @@ function getLeaveTitle(code, rawVal) {
 function applyShiftToDay(month, day, shiftType) {
   const isSunday = (new Date(currentYear, month - 1, day).getDay() === 0);
   if (!monthlyStore[month]) monthlyStore[month] = {};
+  const existingNotes = (monthlyStore[month][day] && monthlyStore[month][day].notes && typeof monthlyStore[month][day].notes === "object")
+    ? Object.assign({}, monthlyStore[month][day].notes)
+    : null;
 
   if (shiftType === "day") {
     // CA NGÀY:
@@ -2359,6 +2362,9 @@ function applyShiftToDay(month, day, shiftType) {
       ot300: "",
       ot390: ""
     };
+    if (existingNotes && Object.keys(existingNotes).length > 0) {
+      monthlyStore[month][day].notes = existingNotes;
+    }
   } else if (shiftType === "night") {
     // CA ĐÊM (Theo chuẩn nhà máy & Ảnh 1):
     // Ngày thường: 2h thực tế (trước 22h), 6h ca đêm 130% (22h - 6h), 2h OT 150%, 1.75h OT đêm 210%
@@ -2375,6 +2381,9 @@ function applyShiftToDay(month, day, shiftType) {
       ot300: "",
       ot390: ""
     };
+    if (existingNotes && Object.keys(existingNotes).length > 0) {
+      monthlyStore[month][day].notes = existingNotes;
+    }
   } else if (shiftType === "off") {
     // NGHỈ THƯỜNG
     monthlyStore[month][day] = {
@@ -2807,21 +2816,21 @@ function renderAnnualLeaveTable() {
   if (elRemain) {
     elRemain.innerText = stats.remain;
     if (stats.remain < 0) {
-      elRemain.className = "font-mono font-bold text-rose-600 text-sm md:text-base";
+      elRemain.className = "num-font font-bold text-[#DC2626] text-sm";
     } else {
-      elRemain.className = "font-mono font-bold text-emerald-700 text-sm md:text-base";
+      elRemain.className = "num-font font-bold text-[#059669] text-sm";
     }
   }
   if (elBadge) {
     if (stats.remain > 0) {
-      elBadge.className = "block text-[10px] font-semibold text-emerald-700 mt-0.5";
-      elBadge.innerText = `🌿 Còn ${stats.remain} ngày`;
+      elBadge.className = "block text-[10px] font-medium text-[#059669] mt-0.5";
+      elBadge.innerText = `Còn ${stats.remain} ngày`;
     } else if (stats.remain === 0) {
-      elBadge.className = "block text-[10px] font-semibold text-amber-700 mt-0.5";
-      elBadge.innerText = `Đã dùng hết phép`;
+      elBadge.className = "block text-[10px] font-medium text-[#B45309] mt-0.5";
+      elBadge.innerText = `Đã hết phép`;
     } else {
-      elBadge.className = "block text-[10px] font-bold text-rose-600 mt-0.5";
-      elBadge.innerText = `⚠️ Vượt ${Math.abs(stats.remain)} ngày`;
+      elBadge.className = "block text-[10px] font-semibold text-[#DC2626] mt-0.5";
+      elBadge.innerText = `Vượt ${Math.abs(stats.remain)} ngày`;
     }
   }
 
@@ -2830,7 +2839,7 @@ function renderAnnualLeaveTable() {
   const kpiSub = document.getElementById("kpiAnnualLeaveSub");
   if (kpiRemain) {
     kpiRemain.innerText = `${stats.remain} ngày`;
-    kpiRemain.className = `text-xl md:text-2xl font-bold font-mono mt-1 ${stats.remain < 0 ? 'text-rose-600' : 'text-orange-950'}`;
+    kpiRemain.className = `text-xl font-bold num-font mt-1.5 ${stats.remain < 0 ? 'text-[#DC2626]' : 'text-[#0F172A]'}`;
   }
   if (kpiSub) {
     let subStr = `Đã nghỉ: ${stats.usedInYear} / ${stats.total} ngày`;
@@ -2903,51 +2912,53 @@ function renderUnifiedTable() {
     const tr = document.createElement("tr");
     const rowHighlightClass = isToday
       ? "bg-today-highlight"
-      : (isSunday ? "bg-green-highlight" : "hover:bg-blue-50/50");
-    tr.className = `border-b border-black text-center ${rowHighlightClass}`;
+      : (isSunday ? "bg-green-highlight" : "bg-white hover:bg-[#F8FAFC]");
+    tr.className = `border-b border-[#E2E8F0] text-center transition-colors ${rowHighlightClass}`;
     const todayBadgeHtml = isToday
-      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-600 text-white text-[10px] rounded font-bold align-middle no-print">Hôm nay</span>`
+      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-100 text-[#854D0E] border border-amber-300/80 text-[10px] rounded-full font-semibold align-middle no-print">Hôm nay</span>`
       : "";
 
     tr.innerHTML = `
-      <td class="border-r border-black py-1 px-1 font-semibold whitespace-nowrap text-left sticky-col-left">${dayName}${todayBadgeHtml}</td>
-      <td class="border-r border-black py-1 px-1 no-print whitespace-nowrap">
+      <td class="border-r border-[#E2E8F0] py-1.5 px-2 font-medium whitespace-nowrap text-left sticky-col-left text-[#0F172A]">${dayName}${todayBadgeHtml}</td>
+      <td class="border-r border-[#E2E8F0] py-1 px-1.5 no-print whitespace-nowrap">
         <div class="inline-flex items-center gap-1">
-          <button type="button" onclick="setDayShift(${day}, 'day')" class="shift-btn ${shift === 'day' ? 'shift-day-active' : 'bg-white hover:bg-yellow-50 text-slate-700 border border-slate-300'}" title="Tự điền Ca Ngày (8h + 3h OT)">☀️</button>
-          <button type="button" onclick="setDayShift(${day}, 'night')" class="shift-btn ${shift === 'night' ? 'shift-night-active' : 'bg-white hover:bg-indigo-50 text-slate-700 border border-slate-300'}" title="Tự điền Ca Đêm (2h + 6h đêm + OT)">🌙</button>
-          <button type="button" onclick="setDayShift(${day}, 'off')" class="shift-btn ${shift === 'off' ? 'shift-off-active' : 'bg-white hover:bg-slate-100 text-slate-500 border border-slate-200'}" title="Nghỉ thường (Xóa giờ)">⚪</button>
-          <select onchange="setDayShift(${day}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white text-slate-700 hover:border-blue-500 cursor-pointer outline-none" title="Chọn loại nghỉ / chế độ">
-            <option value="" disabled ${!isSpecialLeave ? 'selected' : ''}>Nghỉ/Phép ▼</option>
+          <button type="button" onclick="setDayShift(${day}, 'day')" class="shift-btn ${shift === 'day' ? 'shift-day-active' : ''}" title="Ca Ngày (8h + 3h OT)"><i class="fa-regular fa-sun"></i></button>
+          <button type="button" onclick="setDayShift(${day}, 'night')" class="shift-btn ${shift === 'night' ? 'shift-night-active' : ''}" title="Ca Đêm (2h + 6h đêm + OT)"><i class="fa-regular fa-moon"></i></button>
+          <button type="button" onclick="setDayShift(${day}, 'off')" class="shift-btn ${shift === 'off' ? 'shift-off-active' : ''}" title="Nghỉ thường (Xóa giờ)"><i class="fa-solid fa-minus text-[9px]"></i></button>
+          <select onchange="setDayShift(${day}, this.value)" class="h-6 text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded px-1 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
+            <option value="" disabled ${!isSpecialLeave ? 'selected' : ''}>Nghỉ/Phép</option>
             <optgroup label="Cả ngày (8h)">
-              <option value="P" ${shiftUpper === 'P' || rawAct === 'P' ? 'selected' : ''}>P - Phép năm (8h có lương)</option>
-              <option value="L" ${shiftUpper === 'L' || rawAct === 'L' ? 'selected' : ''}>L - Nghỉ lễ (8h có lương)</option>
-              <option value="NB" ${shiftUpper === 'NB' || rawAct === 'NB' ? 'selected' : ''}>NB - Nghỉ bù (8h có lương)</option>
-              <option value="N" ${shiftUpper === 'N' || rawAct === 'N' ? 'selected' : ''}>N - Nhỡ việc (8h có lương)</option>
+              <option value="P" ${shiftUpper === 'P' || rawAct === 'P' ? 'selected' : ''}>P - Phép năm (8h)</option>
+              <option value="L" ${shiftUpper === 'L' || rawAct === 'L' ? 'selected' : ''}>L - Nghỉ lễ (8h)</option>
+              <option value="NB" ${shiftUpper === 'NB' || rawAct === 'NB' ? 'selected' : ''}>NB - Nghỉ bù (8h)</option>
+              <option value="N" ${shiftUpper === 'N' || rawAct === 'N' ? 'selected' : ''}>N - Nhỡ việc (8h)</option>
               <option value="KL" ${shiftUpper === 'KL' || rawAct === 'KL' ? 'selected' : ''}>KL - Không lương (0h)</option>
-              <option value="TD" ${shiftUpper === 'TD' || rawAct === 'TD' ? 'selected' : ''}>TD - Tự do (0h, Mất CC)</option>
+              <option value="TD" ${shiftUpper === 'TD' || rawAct === 'TD' ? 'selected' : ''}>TD - Tự do (Mất CC)</option>
             </optgroup>
             <optgroup label="Nửa ngày (4h)">
-              <option value="4P" ${shiftUpper === '4P' || rawAct === '4P' || rawAct === 'P4' ? 'selected' : ''}>4P - Làm 4h + Phép 4h (8h lương)</option>
-              <option value="0.5P" ${shiftUpper === '0.5P' || rawAct === '0.5P' || rawAct === 'P0.5' ? 'selected' : ''}>0.5P - Nửa ngày phép (4h lương)</option>
-              <option value="4KL" ${shiftUpper === '4KL' || rawAct === '4KL' || rawAct === 'KL4' ? 'selected' : ''}>4KL - Làm 4h + Ko lương (4h lương)</option>
-              <option value="0.5KL" ${shiftUpper === '0.5KL' || rawAct === '0.5KL' || rawAct === 'KL0.5' ? 'selected' : ''}>0.5KL - Nửa ngày ko lương (0h)</option>
-              <option value="4TD" ${shiftUpper === '4TD' || rawAct === '4TD' || rawAct === 'TD4' ? 'selected' : ''}>4TD - Làm 4h + Tự do (4h, Mất CC)</option>
-              <option value="0.5TD" ${shiftUpper === '0.5TD' || rawAct === '0.5TD' || rawAct === 'TD0.5' ? 'selected' : ''}>0.5TD - Nửa ngày tự do (0h, Mất CC)</option>
-              <option value="4" ${rawAct === '4' ? 'selected' : ''}>4h - Làm nửa ngày thường (4h)</option>
+              <option value="4P" ${shiftUpper === '4P' || rawAct === '4P' || rawAct === 'P4' ? 'selected' : ''}>4P - 4h làm + 4h phép</option>
+              <option value="0.5P" ${shiftUpper === '0.5P' || rawAct === '0.5P' || rawAct === 'P0.5' ? 'selected' : ''}>0.5P - Nửa ngày phép</option>
+              <option value="4KL" ${shiftUpper === '4KL' || rawAct === '4KL' || rawAct === 'KL4' ? 'selected' : ''}>4KL - 4h làm + 4h KL</option>
+              <option value="0.5KL" ${shiftUpper === '0.5KL' || rawAct === '0.5KL' || rawAct === 'KL0.5' ? 'selected' : ''}>0.5KL - Nửa ngày KL</option>
+              <option value="4TD" ${shiftUpper === '4TD' || rawAct === '4TD' || rawAct === 'TD4' ? 'selected' : ''}>4TD - 4h làm + 4h TD</option>
+              <option value="0.5TD" ${shiftUpper === '0.5TD' || rawAct === '0.5TD' || rawAct === 'TD0.5' ? 'selected' : ''}>0.5TD - Nửa ngày TD</option>
+              <option value="4" ${rawAct === '4' ? 'selected' : ''}>4h - Nửa ngày thường</option>
             </optgroup>
-            <option value="off">⚪ Nghỉ thường (Xóa giờ)</option>
+            <option value="off">Xóa giờ (Nghỉ thường)</option>
           </select>
         </div>
       </td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input" data-day="${day}" data-field="std" value="${rData.std !== undefined ? rData.std : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-bold ${leaveBadgeClass}" data-day="${day}" data-field="actual" value="${rData.actual !== undefined ? rData.actual : ""}" placeholder="-" title="${leaveTitle}"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot130" value="${rData.ot130 !== undefined ? rData.ot130 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot150" value="${rData.ot150 !== undefined ? rData.ot150 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot200" value="${rData.ot200 !== undefined ? rData.ot200 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot210" value="${rData.ot210 !== undefined ? rData.ot210 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot270" value="${rData.ot270 !== undefined ? rData.ot270 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot300" value="${rData.ot300 !== undefined ? rData.ot300 : ""}" placeholder="-"></td>
-      <td class="border-r border-black p-0"><input type="text" class="table-input font-medium" data-day="${day}" data-field="ot390" value="${rData.ot390 !== undefined ? rData.ot390 : ""}" placeholder="-"></td>
+      <td class="border-r border-[#E2E8F0] p-0.5"><input type="text" class="table-input text-[#64748B]" data-day="${day}" data-field="std" value="${rData.std !== undefined ? rData.std : ""}" placeholder="—"></td>
+      <td class="border-r border-[#E2E8F0] p-0.5"><input type="text" class="table-input font-semibold text-[#0F172A] ${leaveBadgeClass}" data-day="${day}" data-field="actual" value="${rData.actual !== undefined ? rData.actual : ""}" placeholder="—" title="${leaveTitle}"></td>
+      ${OT_NOTE_FIELDS.map((field, idx) => {
+        const val = rData[field] !== undefined ? rData[field] : "";
+        const hasNote = Boolean(rData.notes && typeof rData.notes === "object" && String(rData.notes[field] || "").trim());
+        const borderCls = idx < OT_NOTE_FIELDS.length - 1 ? "border-r border-[#E2E8F0] " : "";
+        return `<td class="${borderCls}p-0.5 ot-note-cell${hasNote ? " has-cell-note" : ""}" data-ot-day="${day}" data-ot-field="${field}">
+          <input type="text" class="table-input text-[#334155]" data-day="${day}" data-field="${field}" value="${val}" placeholder="—">
+          <button type="button" class="ot-note-corner no-print" tabindex="-1" aria-label="Xem hoặc sửa ghi chú" data-ot-corner-day="${day}" data-ot-corner-field="${field}"></button>
+        </td>`;
+      }).join("")}
     `;
     tbody.appendChild(tr);
   }
@@ -2977,6 +2988,316 @@ window.setDayShift = function(day, shiftType) {
   renderUnifiedTable();
   triggerAutoSave();
 };
+
+// ========================================================
+// GOOGLE SHEETS-STYLE HIDDEN NOTES FOR OVERTIME CELLS
+// ========================================================
+const OT_NOTE_FIELDS = ["ot130", "ot150", "ot200", "ot210", "ot270", "ot300", "ot390"];
+const OT_NOTE_LABELS = {
+  ot130: "Ca đêm (130%)",
+  ot150: "OT thường (150%)",
+  ot200: "OT CN (200%)",
+  ot210: "OT đêm thường (210%)",
+  ot270: "OT đêm CN (270%)",
+  ot300: "OT Lễ (300%)",
+  ot390: "OT Lễ đêm (390%)"
+};
+
+let activeOtNoteTarget = null; // { day, field, td }
+let focusedOtInputTarget = null; // { day, field, td, input }
+let otNoteHidePillTimer = null;
+
+function getOtCellNote(day, field) {
+  const mData = monthlyStore[currentMonth];
+  const rData = mData && mData[day];
+  if (!rData || !rData.notes || typeof rData.notes !== "object") return "";
+  return String(rData.notes[field] || "").trim();
+}
+
+function setOtCellNote(day, field, rawText) {
+  if (!monthlyStore[currentMonth]) monthlyStore[currentMonth] = {};
+  if (!monthlyStore[currentMonth][day]) {
+    const isSun = (new Date(currentYear, currentMonth - 1, day).getDay() === 0);
+    monthlyStore[currentMonth][day] = {
+      shift: isSun ? "off" : "", std: isSun ? "" : 8, actual: "",
+      ot130: "", ot150: "", ot200: "", ot210: "", ot270: "", ot300: "", ot390: ""
+    };
+  }
+  const rData = monthlyStore[currentMonth][day];
+  const cleaned = String(rawText || "").trim();
+  if (cleaned) {
+    if (!rData.notes || typeof rData.notes !== "object") rData.notes = {};
+    rData.notes[field] = cleaned;
+  } else if (rData.notes && typeof rData.notes === "object") {
+    delete rData.notes[field];
+    if (Object.keys(rData.notes).length === 0) delete rData.notes;
+  }
+
+  // Cập nhật trực tiếp ô vừa sửa để không mất vị trí cuộn
+  const td = document.querySelector(`#tbodyAttendanceUnified td[data-ot-day="${day}"][data-ot-field="${field}"]`);
+  if (td) {
+    td.classList.toggle("has-cell-note", Boolean(cleaned));
+  }
+
+  writeAttStorage(currentYear, currentMonth, monthlyStore[currentMonth], currentEmpId);
+  saveYearToMemoryAndStorage(currentYear);
+  triggerAutoSave();
+}
+
+function positionOtFloatingBox(el, anchorRect, preferAbove = false) {
+  if (!el || !anchorRect) return;
+  const pad = 10;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const elW = el.offsetWidth || 260;
+  const elH = el.offsetHeight || 140;
+
+  let left = anchorRect.right + 8;
+  if (left + elW > vw - pad) {
+    left = anchorRect.left - elW - 8;
+  }
+  if (left < pad) {
+    left = Math.max(pad, Math.min(vw - elW - pad, anchorRect.left));
+  }
+
+  let top = preferAbove ? (anchorRect.top - elH - 6) : (anchorRect.top - 4);
+  if (top + elH > vh - pad) {
+    top = Math.max(pad, vh - elH - pad);
+  }
+  if (top < pad) {
+    top = Math.min(vh - elH - pad, anchorRect.bottom + 6);
+  }
+
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(top)}px`;
+}
+
+function showOtNoteTooltip(td) {
+  if (!td || activeOtNoteTarget) return;
+  const day = td.getAttribute("data-ot-day");
+  const field = td.getAttribute("data-ot-field");
+  const note = getOtCellNote(day, field);
+  const tip = document.getElementById("otNoteTooltip");
+  const titleEl = document.getElementById("otNoteTooltipTitle");
+  const bodyEl = document.getElementById("otNoteTooltipBody");
+  if (!tip || !note) {
+    hideOtNoteTooltip();
+    return;
+  }
+  if (titleEl) titleEl.innerText = `Ngày ${day}/${currentMonth} · ${OT_NOTE_LABELS[field] || field}`;
+  if (bodyEl) bodyEl.innerText = note;
+  tip.classList.remove("hidden");
+  positionOtFloatingBox(tip, td.getBoundingClientRect(), false);
+}
+
+function hideOtNoteTooltip() {
+  document.getElementById("otNoteTooltip")?.classList.add("hidden");
+}
+
+function showOtNoteFocusPill(inputEl, td) {
+  if (!inputEl || !td || activeOtNoteTarget) return;
+  clearTimeout(otNoteHidePillTimer);
+  const day = td.getAttribute("data-ot-day");
+  const field = td.getAttribute("data-ot-field");
+  const hasNote = Boolean(getOtCellNote(day, field));
+  const pill = document.getElementById("otNoteFocusPill");
+  const textEl = document.getElementById("otNoteFocusPillText");
+  if (!pill) return;
+
+  focusedOtInputTarget = { day, field, td, input: inputEl };
+  if (textEl) textEl.innerText = hasNote ? "Xem / Sửa ghi chú" : "+ Ghi chú";
+  pill.classList.remove("hidden");
+
+  const rect = td.getBoundingClientRect();
+  const pillW = pill.offsetWidth || 100;
+  const pillH = pill.offsetHeight || 26;
+  const vw = window.innerWidth;
+  let left = rect.left + (rect.width - pillW) / 2;
+  left = Math.max(8, Math.min(vw - pillW - 8, left));
+  let top = rect.top - pillH - 6;
+  if (top < 64) top = rect.bottom + 6;
+  pill.style.left = `${Math.round(left)}px`;
+  pill.style.top = `${Math.round(top)}px`;
+}
+
+function hideOtNoteFocusPill() {
+  document.getElementById("otNoteFocusPill")?.classList.add("hidden");
+  focusedOtInputTarget = null;
+}
+
+function openOtNoteEditor(day, field, anchorTd) {
+  hideOtNoteTooltip();
+  hideOtNoteFocusPill();
+  const pop = document.getElementById("otNoteEditorPopover");
+  const backdrop = document.getElementById("otNoteBackdrop");
+  const titleEl = document.getElementById("otNoteEditorTitle");
+  const subEl = document.getElementById("otNoteEditorSub");
+  const ta = document.getElementById("otNoteTextarea");
+  const delBtn = document.getElementById("btnDeleteOtNote");
+  if (!pop || !ta) return;
+
+  const existing = getOtCellNote(day, field);
+  activeOtNoteTarget = { day, field, td: anchorTd };
+
+  if (titleEl) titleEl.innerText = `Ghi chú · Ngày ${day}/${currentMonth}/${currentYear}`;
+  if (subEl) subEl.innerText = OT_NOTE_LABELS[field] || field;
+  ta.value = existing;
+  if (delBtn) delBtn.classList.toggle("hidden", !existing);
+
+  backdrop?.classList.remove("hidden");
+  pop.classList.remove("hidden");
+
+  if (window.innerWidth < 640 || !anchorTd) {
+    pop.style.left = "50%";
+    pop.style.top = "36%";
+    pop.style.transform = "translate(-50%, -50%)";
+  } else {
+    pop.style.transform = "";
+    positionOtFloatingBox(pop, anchorTd.getBoundingClientRect(), false);
+  }
+  setTimeout(() => {
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }, 15);
+}
+
+function closeOtNoteEditor() {
+  document.getElementById("otNoteEditorPopover")?.classList.add("hidden");
+  document.getElementById("otNoteBackdrop")?.classList.add("hidden");
+  activeOtNoteTarget = null;
+}
+
+function setupOtNoteInteractions() {
+  const tbody = document.getElementById("tbodyAttendanceUnified");
+  const pill = document.getElementById("otNoteFocusPill");
+  const backdrop = document.getElementById("otNoteBackdrop");
+  const ta = document.getElementById("otNoteTextarea");
+  const btnSave = document.getElementById("btnSaveOtNote");
+  const btnDel = document.getElementById("btnDeleteOtNote");
+  const btnCancel = document.getElementById("btnCancelOtNote");
+  const btnClose = document.getElementById("btnCloseOtNote");
+
+  if (!tbody) return;
+
+  // Nhấp chuột phải vào bất kỳ ô OT nào -> mở hộp ghi chú như Google Sheets
+  tbody.addEventListener("contextmenu", (e) => {
+    const td = e.target.closest("td.ot-note-cell");
+    if (!td) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openOtNoteEditor(td.getAttribute("data-ot-day"), td.getAttribute("data-ot-field"), td);
+  });
+
+  // Double-click vào ô OT -> mở hộp ghi chú
+  tbody.addEventListener("dblclick", (e) => {
+    const td = e.target.closest("td.ot-note-cell");
+    if (!td) return;
+    openOtNoteEditor(td.getAttribute("data-ot-day"), td.getAttribute("data-ot-field"), td);
+  });
+
+  // Nhấp vào tam giác góc phải ô OT -> mở xem/sửa ghi chú (rất tiện trên cả PC & Mobile)
+  tbody.addEventListener("click", (e) => {
+    const corner = e.target.closest(".ot-note-corner");
+    if (!corner) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const td = corner.closest("td.ot-note-cell");
+    openOtNoteEditor(corner.getAttribute("data-ot-corner-day"), corner.getAttribute("data-ot-corner-field"), td);
+  });
+
+  // Di chuột vào ô có ghi chú -> hiện tooltip ẩn kiểu Google Sheets
+  tbody.addEventListener("mouseover", (e) => {
+    const td = e.target.closest("td.ot-note-cell.has-cell-note");
+    if (td) {
+      showOtNoteTooltip(td);
+    }
+  });
+  tbody.addEventListener("mouseout", (e) => {
+    const td = e.target.closest("td.ot-note-cell");
+    if (!td) return;
+    const related = e.relatedTarget;
+    if (related && td.contains(related)) return;
+    hideOtNoteTooltip();
+  });
+
+  // Khi bấm vào ô OT -> hiện nút nổi nhỏ "+ Ghi chú" / "Xem / Sửa ghi chú" (hỗ trợ cả điện thoại & PC)
+  tbody.addEventListener("focusin", (e) => {
+    const inp = e.target.closest("input[data-field]");
+    if (!inp) return;
+    const td = inp.closest("td.ot-note-cell");
+    if (td) showOtNoteFocusPill(inp, td);
+    else hideOtNoteFocusPill();
+  });
+  tbody.addEventListener("focusout", () => {
+    clearTimeout(otNoteHidePillTimer);
+    otNoteHidePillTimer = setTimeout(() => {
+      hideOtNoteFocusPill();
+    }, 180);
+  });
+
+  if (pill) {
+    pill.addEventListener("mousedown", (e) => e.preventDefault());
+    pill.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (focusedOtInputTarget) {
+        openOtNoteEditor(focusedOtInputTarget.day, focusedOtInputTarget.field, focusedOtInputTarget.td);
+      }
+    });
+  }
+
+  const commitSaveNote = () => {
+    if (!activeOtNoteTarget) return;
+    const val = ta ? ta.value.trim() : "";
+    const { day, field } = activeOtNoteTarget;
+    setOtCellNote(day, field, val);
+    closeOtNoteEditor();
+    showToast(val ? `Đã lưu ghi chú ngày ${day}/${currentMonth} (${OT_NOTE_LABELS[field] || field}).` : "Đã xóa ghi chú ô tăng ca.");
+  };
+
+  if (btnSave) btnSave.addEventListener("click", commitSaveNote);
+  if (btnDel) {
+    btnDel.addEventListener("click", () => {
+      if (!activeOtNoteTarget) return;
+      const { day, field } = activeOtNoteTarget;
+      setOtCellNote(day, field, "");
+      closeOtNoteEditor();
+      showToast("Đã xóa ghi chú ô tăng ca.");
+    });
+  }
+  if (btnCancel) btnCancel.addEventListener("click", closeOtNoteEditor);
+  if (btnClose) btnClose.addEventListener("click", closeOtNoteEditor);
+  if (backdrop) backdrop.addEventListener("click", closeOtNoteEditor);
+
+  if (ta) {
+    ta.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        commitSaveNote();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeOtNoteEditor();
+      }
+    });
+  }
+
+  // Ẩn tooltip/pill khi cuộn trang hoặc cuộn ngang bảng
+  window.addEventListener("scroll", () => {
+    hideOtNoteTooltip();
+    hideOtNoteFocusPill();
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    hideOtNoteTooltip();
+    hideOtNoteFocusPill();
+  });
+  const tableScrollWrap = document.getElementById("tableAttendanceUnified")?.parentElement;
+  if (tableScrollWrap) {
+    tableScrollWrap.addEventListener("scroll", () => {
+      hideOtNoteTooltip();
+      hideOtNoteFocusPill();
+    }, { passive: true });
+  }
+}
 
 function attachTableInputs() {
   document.querySelectorAll("#tbodyAttendanceUnified input").forEach(input => {
@@ -3473,9 +3794,9 @@ function recalculateMonth(nightShiftsCount) {
   const formatLeaveNum = (n) => (n % 1 === 0 ? n.toString() : (Math.round(n * 10) / 10).toString().replace(".", ","));
 
   if (calc.countTD > 0) {
-    document.getElementById("attBonusStatus").innerText = `Nghỉ tự do (${formatLeaveNum(calc.countTD)} ngày) - Mất CC`;
-    document.getElementById("badgeAttendanceStatus").innerText = `Nghỉ tự do (Mất CC)`;
-    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-rose-100 text-rose-800";
+    document.getElementById("attBonusStatus").innerText = `Tự do (${formatLeaveNum(calc.countTD)} ngày) - Mất CC`;
+    document.getElementById("badgeAttendanceStatus").innerText = `Mất CC`;
+    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-red-50 text-[#DC2626]";
   } else if (calc.isFullAttendance) {
     let note = "Đủ công";
     const leaveNotes = [];
@@ -3486,28 +3807,28 @@ function recalculateMonth(nightShiftsCount) {
     if (leaveNotes.length > 0) note += ` (${leaveNotes.join(", ")})`;
     document.getElementById("attBonusStatus").innerText = note;
     document.getElementById("badgeAttendanceStatus").innerText = "Đủ công";
-    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-emerald-100 text-emerald-800";
+    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-emerald-50 text-[#059669]";
   } else {
     let note = `Thiếu (${formatLeaveNum(calc.workedDays)}/${calc.stdDays} ngày)`;
     if (calc.countKL > 0) note += ` [${formatLeaveNum(calc.countKL)}KL]`;
     document.getElementById("attBonusStatus").innerText = note;
     document.getElementById("badgeAttendanceStatus").innerText = `Thiếu (${formatLeaveNum(calc.workedDays)}/${calc.stdDays})`;
-    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-amber-100 text-amber-800";
+    document.getElementById("badgeAttendanceStatus").className = "auto-badge bg-amber-50 text-[#B45309]";
   }
 
   // Cập nhật nhãn tổng hợp ngày nghỉ phép / lễ (có hỗ trợ nửa ngày)
   const leaveStatsEl = document.getElementById("leaveStatsBadge");
   if (leaveStatsEl) {
     const parts = [];
-    if (calc.countP > 0) parts.push(`🌿 ${formatLeaveNum(calc.countP)} Phép (P)`);
-    if (calc.countL > 0) parts.push(`🎉 ${formatLeaveNum(calc.countL)} Lễ (L)`);
-    if (calc.countNB > 0) parts.push(`🔄 ${formatLeaveNum(calc.countNB)} Nghỉ bù (NB)`);
-    if (calc.countN > 0) parts.push(`⏳ ${formatLeaveNum(calc.countN)} Nhỡ việc (N)`);
-    if (calc.countKL > 0) parts.push(`⚪ ${formatLeaveNum(calc.countKL)} Không lương (KL)`);
-    if (calc.countTD > 0) parts.push(`⚠️ ${formatLeaveNum(calc.countTD)} Tự do (TD)`);
+    if (calc.countP > 0) parts.push(`${formatLeaveNum(calc.countP)} Phép (P)`);
+    if (calc.countL > 0) parts.push(`${formatLeaveNum(calc.countL)} Lễ (L)`);
+    if (calc.countNB > 0) parts.push(`${formatLeaveNum(calc.countNB)} Nghỉ bù (NB)`);
+    if (calc.countN > 0) parts.push(`${formatLeaveNum(calc.countN)} Nhỡ việc (N)`);
+    if (calc.countKL > 0) parts.push(`${formatLeaveNum(calc.countKL)} Không lương (KL)`);
+    if (calc.countTD > 0) parts.push(`${formatLeaveNum(calc.countTD)} Tự do (TD)`);
     if (parts.length > 0) {
       leaveStatsEl.classList.remove("hidden");
-      leaveStatsEl.innerHTML = parts.join(" • ");
+      leaveStatsEl.innerText = parts.join(" · ");
     } else {
       leaveStatsEl.classList.add("hidden");
     }
@@ -3600,27 +3921,27 @@ function renderYearSummary() {
 
     const tr = document.createElement("tr");
     const isCur = (m === currentMonth);
-    tr.className = `border-b border-black text-center ${isCur ? "bg-amber-100/90 font-bold ring-2 ring-inset ring-amber-400" : (calc.hasData ? "hover:bg-slate-50" : "bg-slate-50/40 text-slate-400 hover:bg-slate-100")} ${isHidden ? "hidden" : ""}`;
+    tr.className = `border-b border-[#E2E8F0] text-center transition-colors ${isCur ? "bg-blue-50/50 font-semibold" : (calc.hasData ? "bg-white hover:bg-[#F8FAFC]" : "bg-[#F8FAFC]/50 text-[#94A3B8] hover:bg-[#F8FAFC]")} ${isHidden ? "hidden" : ""}`;
 
     tr.innerHTML = `
-      <td class="border-r border-black py-2 px-2 font-bold ${calc.hasData ? 'text-slate-900' : 'text-slate-500'} sticky-col-left bg-inherit">
-        Tháng ${m} ${isCur ? "<span class='text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold ml-1 shadow-2xs'>Đang xem T" + m + "</span>" : ""}
+      <td class="border-r border-[#E2E8F0] py-2.5 px-3 text-left font-semibold ${calc.hasData ? 'text-[#0F172A]' : 'text-[#94A3B8]'} sticky-col-left bg-inherit whitespace-nowrap">
+        Tháng ${m} ${isCur ? "<span class='text-[10px] bg-blue-100 text-[#1D4ED8] px-1.5 py-0.5 rounded-full font-semibold ml-1.5'>Đang xem</span>" : ""}
       </td>
-      <td class="border-r border-black py-2 px-2 num-font text-right font-semibold ${calc.hasData ? 'text-slate-800' : 'text-slate-400'} bg-slate-50/50">${formatMoney(calc.baseSalary)}</td>
-      <td class="border-r border-black py-2 px-1 num-font ${calc.hasData ? '' : 'text-slate-400'}">${calc.stdDays} ngày</td>
-      <td class="border-r border-black py-2 px-1 num-font ${calc.hasData ? 'text-blue-800 font-semibold' : 'text-slate-400'}">${calc.hasData ? formatHours(calc.totActual) + ' h' : '-'}</td>
-      <td class="border-r border-black py-2 px-1 num-font ${calc.hasData ? 'text-purple-800 font-semibold' : 'text-slate-400'}">${calc.hasData ? formatHours(calc.totalOTHours) + ' h' : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${calc.hasData ? '' : 'text-slate-400'}">${calc.hasData ? formatMoney(calc.amountDay) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${calc.hasData ? 'text-purple-700' : 'text-slate-400'}">${calc.hasData ? formatMoney(calc.totalOTAmount) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${calc.hasData ? 'text-emerald-700' : 'text-slate-400'}">${calc.hasData ? formatMoney(calc.totalAllowance + calc.totalBonus) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${calc.hasData ? 'font-bold text-slate-900' : 'text-slate-400'}">${calc.hasData ? formatMoney(calc.grossIncome) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${calc.hasData ? 'text-rose-700' : 'text-slate-400'}">${calc.hasData ? formatMoney(calc.totalDeductions) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right font-bold ${calc.hasData ? 'text-emerald-800 text-sm bg-emerald-50/50' : 'text-slate-400 text-xs italic'}">
-        ${calc.hasData ? formatMoney(calc.netSalary) : 'Chưa chấm công'}
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right font-medium ${calc.hasData ? 'text-[#334155]' : 'text-[#94A3B8]'}">${formatMoney(calc.baseSalary)}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${calc.hasData ? 'text-[#475569]' : 'text-[#94A3B8]'}">${calc.stdDays} ngày</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${calc.hasData ? 'text-[#0F172A] font-semibold' : 'text-[#94A3B8]'}">${calc.hasData ? formatHours(calc.totActual) + ' h' : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${calc.hasData ? 'text-[#1D4ED8] font-semibold' : 'text-[#94A3B8]'}">${calc.hasData ? formatHours(calc.totalOTHours) + ' h' : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${calc.hasData ? 'text-[#334155]' : 'text-[#94A3B8]'}">${calc.hasData ? formatMoney(calc.amountDay) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${calc.hasData ? 'text-[#334155]' : 'text-[#94A3B8]'}">${calc.hasData ? formatMoney(calc.totalOTAmount) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${calc.hasData ? 'text-[#059669]' : 'text-[#94A3B8]'}">${calc.hasData ? formatMoney(calc.totalAllowance + calc.totalBonus) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${calc.hasData ? 'font-semibold text-[#0F172A]' : 'text-[#94A3B8]'}">${calc.hasData ? formatMoney(calc.grossIncome) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${calc.hasData ? 'text-[#DC2626]' : 'text-[#94A3B8]'}">${calc.hasData ? formatMoney(calc.totalDeductions) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-3 num-font text-right font-bold ${calc.hasData ? 'text-[#059669] bg-emerald-50/30' : 'text-[#94A3B8] font-normal text-[11px]'}">
+        ${calc.hasData ? formatMoney(calc.netSalary) : 'Chưa có dữ liệu'}
       </td>
-      <td class="border-r border-black py-1 px-1 no-print">
-        <button onclick="goToMonth(${m})" class="px-2 py-1 ${calc.hasData ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-200 hover:bg-blue-600 hover:text-white text-slate-700'} text-[11px] rounded shadow-2xs transition">
-          <i class="fa-solid fa-pen-to-square"></i> ${calc.hasData ? 'Xem/Sửa' : 'Nhập công'}
+      <td class="py-1.5 px-2 no-print">
+        <button onclick="goToMonth(${m})" class="px-2.5 py-1 ${calc.hasData ? 'bg-white hover:bg-[#F8FAFC] text-[#1D4ED8] border border-blue-200' : 'bg-white hover:bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]'} text-[11px] font-medium rounded-md transition">
+          ${calc.hasData ? 'Xem / Sửa' : 'Nhập công'}
         </button>
       </td>
     `;
@@ -3743,29 +4064,29 @@ function renderMultiYearSummary() {
 
     const isCurrent = (y === currentYear);
     const tr = document.createElement("tr");
-    tr.className = `border-b border-black text-center ${isCurrent ? "bg-amber-100/90 font-bold ring-2 ring-inset ring-amber-400" : "hover:bg-slate-50"}`;
+    tr.className = `border-b border-[#E2E8F0] text-center transition-colors ${isCurrent ? "bg-blue-50/50 font-semibold" : "bg-white hover:bg-[#F8FAFC]"}`;
 
     tr.innerHTML = `
-      <td class="border-r border-black py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap sticky-col-left bg-inherit">
-        Năm ${y} ${isCurrent ? "<span class='text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold ml-1 shadow-2xs'>Đang xem</span>" : ""}
+      <td class="border-r border-[#E2E8F0] py-2.5 px-3 text-left font-semibold text-[#0F172A] whitespace-nowrap sticky-col-left bg-inherit">
+        Năm ${y} ${isCurrent ? "<span class='text-[10px] bg-blue-100 text-[#1D4ED8] px-1.5 py-0.5 rounded-full font-semibold ml-1.5'>Đang xem</span>" : ""}
       </td>
-      <td class="border-r border-black py-2 px-1 num-font ${total.workedMonths > 0 ? '' : 'text-slate-400'}">${total.yearStdDays} ngày</td>
-      <td class="border-r border-black py-2 px-1 num-font ${total.workedMonths > 0 ? 'text-blue-800 font-semibold' : 'text-slate-400'}">${total.workedMonths > 0 ? formatHours(total.yearActualHours) + ' h' : '-'}</td>
-      <td class="border-r border-black py-2 px-1 num-font ${total.workedMonths > 0 ? 'text-purple-800 font-semibold' : 'text-slate-400'}">${total.workedMonths > 0 ? formatHours(total.yearOTHours) + ' h' : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? '' : 'text-slate-400'}">${total.workedMonths > 0 ? formatMoney(total.yearDayWages) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-purple-700' : 'text-slate-400'}">${total.workedMonths > 0 ? formatMoney(total.yearOTWages) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-emerald-700' : 'text-slate-400'}">${total.workedMonths > 0 ? formatMoney(total.yearBonusAllow) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? 'font-bold text-slate-900' : 'text-slate-400'}">${total.workedMonths > 0 ? formatMoney(total.yearGross) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-rose-700' : 'text-slate-400'}">${total.workedMonths > 0 ? formatMoney(total.yearDeductions) : '-'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right font-bold ${total.workedMonths > 0 ? 'text-emerald-800 text-sm bg-emerald-50/50' : 'text-slate-400 italic text-xs'}">${total.workedMonths > 0 ? formatMoney(total.yearNet) : 'Chưa có dữ liệu'}</td>
-      <td class="border-r border-black py-2 px-2 num-font text-right ${total.workedMonths > 0 ? 'font-semibold text-slate-700' : 'text-slate-400'}">${total.workedMonths > 0 ? '~' + formatMoney(total.avgNet) + ' đ' : '-'}</td>
-      <td class="border-r border-black py-1 px-1 no-print whitespace-nowrap">
-        ${isCurrent ? "<span class='text-xs text-slate-400 italic font-normal'>Đang xem</span>" : `
-          <button onclick="switchYear(${y})" class="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] rounded shadow-2xs transition font-semibold" title="Mở năm ${y}">
-            <i class="fa-solid fa-folder-open"></i> Xem Năm ${y}
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${total.workedMonths > 0 ? 'text-[#475569]' : 'text-[#94A3B8]'}">${total.yearStdDays} ngày</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${total.workedMonths > 0 ? 'text-[#0F172A] font-semibold' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatHours(total.yearActualHours) + ' h' : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font ${total.workedMonths > 0 ? 'text-[#1D4ED8] font-semibold' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatHours(total.yearOTHours) + ' h' : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-[#334155]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatMoney(total.yearDayWages) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-[#334155]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatMoney(total.yearOTWages) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-[#059669]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatMoney(total.yearBonusAllow) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'font-semibold text-[#0F172A]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatMoney(total.yearGross) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'text-[#DC2626]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? formatMoney(total.yearDeductions) : '—'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-3 num-font text-right font-bold ${total.workedMonths > 0 ? 'text-[#059669] bg-emerald-50/30' : 'text-[#94A3B8] font-normal text-[11px]'}">${total.workedMonths > 0 ? formatMoney(total.yearNet) : 'Chưa có dữ liệu'}</td>
+      <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right ${total.workedMonths > 0 ? 'font-medium text-[#475569]' : 'text-[#94A3B8]'}">${total.workedMonths > 0 ? '~' + formatMoney(total.avgNet) + ' đ' : '—'}</td>
+      <td class="py-1.5 px-2 no-print whitespace-nowrap">
+        ${isCurrent ? "<span class='text-[11px] text-[#94A3B8]'>Đang xem</span>" : `
+          <button onclick="switchYear(${y})" class="px-2.5 py-1 bg-white hover:bg-[#F8FAFC] text-[#1D4ED8] border border-blue-200 text-[11px] rounded-md transition font-medium" title="Mở năm ${y}">
+            Xem ${y}
           </button>
-          <button onclick="deleteYear(${y})" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-300 text-[11px] rounded shadow-2xs transition ml-1" title="Xóa năm ${y}">
-            <i class="fa-solid fa-trash-can"></i> Xóa
+          <button onclick="deleteYear(${y})" class="px-2 py-1 bg-white hover:bg-red-50 text-[#DC2626] border border-red-200 text-[11px] rounded-md transition ml-1" title="Xóa năm ${y}">
+            <i class="fa-regular fa-trash-can"></i>
           </button>
         `}
       </td>
@@ -3776,19 +4097,19 @@ function renderMultiYearSummary() {
   if (tfoot) {
     const avgAllNet = grandWorkedMonths > 0 ? Math.round(grandNet / grandWorkedMonths) : 0;
     tfoot.innerHTML = `
-      <tr class="bg-slate-900 text-white font-bold text-center text-xs md:text-sm">
-        <td class="border border-black py-2.5 px-3 sticky-col-left bg-slate-900 text-white">TỔNG (${years.length} NĂM)</td>
-        <td class="border border-black py-2 px-1 num-font">${grandStdDays} ngày</td>
-        <td class="border border-black py-2 px-1 num-font">${formatHours(grandActualHours)} h</td>
-        <td class="border border-black py-2 px-1 num-font">${formatHours(grandOTHours)} h</td>
-        <td class="border border-black py-2 px-2 num-font text-right">${formatMoney(grandDayWages)}</td>
-        <td class="border border-black py-2 px-2 num-font text-right text-purple-300">${formatMoney(grandOTWages)}</td>
-        <td class="border border-black py-2 px-2 num-font text-right text-emerald-300">${formatMoney(grandBonusAllow)}</td>
-        <td class="border border-black py-2 px-2 num-font text-right text-amber-300 font-bold">${formatMoney(grandGross)}</td>
-        <td class="border border-black py-2 px-2 num-font text-right text-rose-300">${formatMoney(grandDeductions)}</td>
-        <td class="border border-black py-2.5 px-3 num-font text-right text-base text-yellow-300 font-extrabold bg-emerald-950">${formatMoney(grandNet)}</td>
-        <td class="border border-black py-2 px-2 num-font text-right text-slate-300">${grandWorkedMonths > 0 ? '~' + formatMoney(avgAllNet) + ' đ/th' : '-'}</td>
-        <td class="border border-black py-2 px-1 no-print">-</td>
+      <tr class="bg-[#F1F5F9] text-[#0F172A] font-semibold text-center text-xs border-t-2 border-[#CBD5E1]">
+        <td class="border-r border-[#CBD5E1] py-2.5 px-3 text-left sticky-col-left">Tổng (${years.length} năm)</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font">${grandStdDays} ngày</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font">${formatHours(grandActualHours)} h</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-[#1D4ED8]">${formatHours(grandOTHours)} h</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right">${formatMoney(grandDayWages)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right">${formatMoney(grandOTWages)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right text-[#059669]">${formatMoney(grandBonusAllow)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right font-bold">${formatMoney(grandGross)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right text-[#DC2626]">${formatMoney(grandDeductions)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-3 num-font text-right text-sm text-[#059669] font-bold">${formatMoney(grandNet)}</td>
+        <td class="border-r border-[#E2E8F0] py-2.5 px-2 num-font text-right text-[#475569]">${grandWorkedMonths > 0 ? '~' + formatMoney(avgAllNet) + ' đ' : '—'}</td>
+        <td class="py-2.5 px-2 no-print text-[#94A3B8]">—</td>
       </tr>
     `;
   }
@@ -3894,11 +4215,11 @@ function renderVisualChart(data) {
     col.onclick = () => goToMonth(item.month);
 
     col.innerHTML = `
-      <div class="text-[10px] font-mono font-semibold text-slate-700 opacity-0 group-hover:opacity-100 transition mb-1 whitespace-nowrap">
-        ${isWorked ? (item.net / 1000000).toFixed(1) + ' tr' : '-'}
+      <div class="text-[10px] num-font font-semibold text-[#334155] opacity-0 group-hover:opacity-100 transition mb-1 whitespace-nowrap">
+        ${isWorked ? (item.net / 1000000).toFixed(1) + ' tr' : '—'}
       </div>
-      <div class="w-full max-w-[42px] rounded-t transition-all duration-300 ${!isWorked ? 'bg-slate-200 hover:bg-slate-300' : (isCurrent ? 'bg-amber-500 shadow-md ring-2 ring-amber-300' : 'bg-blue-600 hover:bg-blue-500')}" style="height: ${heightPercent}%;"></div>
-      <div class="text-[11px] font-bold mt-1.5 ${isCurrent ? 'text-amber-600 font-extrabold' : (isWorked ? 'text-slate-600' : 'text-slate-400 font-normal')}">
+      <div class="w-full max-w-[34px] rounded-t-md transition-all duration-200 ${!isWorked ? 'bg-[#E2E8F0] hover:bg-[#CBD5E1]' : (isCurrent ? 'bg-[#1D4ED8]' : 'bg-[#94A3B8] hover:bg-[#475569]')}" style="height: ${heightPercent}%;"></div>
+      <div class="text-[11px] mt-1.5 num-font ${isCurrent ? 'text-[#1D4ED8] font-bold' : (isWorked ? 'text-[#475569] font-medium' : 'text-[#94A3B8]')}">
         T${item.month}
       </div>
     `;
@@ -4045,12 +4366,28 @@ document.getElementById("btnQuickClearAll").addEventListener("click", () => {
 });
 
 // Tab Switching
+function setActiveTopTab(activeId) {
+  const tabDefs = [
+    { id: "tabBtnUnified", activeCls: "nav-tab-active-blue" },
+    { id: "tabBtnYearSummary", activeCls: "nav-tab-active-blue" },
+    { id: "tabBtnGold", activeCls: "nav-tab-active-gold" },
+    { id: "tabBtnFinance", activeCls: "nav-tab-active-finance" }
+  ];
+  tabDefs.forEach(t => {
+    const el = document.getElementById(t.id);
+    if (!el) return;
+    el.classList.remove("nav-tab-active-blue", "nav-tab-active-gold", "nav-tab-active-finance");
+    if (t.id === activeId) {
+      el.classList.add(t.activeCls);
+    }
+  });
+  const mobBar = document.getElementById("mobileBottomBar");
+  if (mobBar) mobBar.classList.toggle("hidden", activeId !== "tabBtnUnified");
+}
+
 document.getElementById("tabBtnUnified").addEventListener("click", () => {
   currentView = "unified";
-  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
-  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
-  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
+  setActiveTopTab("tabBtnUnified");
   document.getElementById("viewUnified").classList.remove("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
   document.getElementById("viewGold")?.classList.add("hidden");
@@ -4061,10 +4398,7 @@ document.getElementById("tabBtnYearSummary").addEventListener("click", () => {
   saveCurrentMonthInputsToConfigStore();
   flushAutoSave();
   currentView = "summary";
-  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-blue-600 text-blue-600 whitespace-nowrap";
-  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
-  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
+  setActiveTopTab("tabBtnYearSummary");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.remove("hidden");
   document.getElementById("viewGold")?.classList.add("hidden");
@@ -4076,10 +4410,7 @@ document.getElementById("tabBtnGold")?.addEventListener("click", () => {
   saveCurrentMonthInputsToConfigStore();
   flushAutoSave();
   currentView = "gold";
-  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnGold")?.classList.add("border-amber-500", "text-amber-700");
-  document.getElementById("tabBtnFinance")?.classList.remove("border-emerald-600", "text-emerald-700");
+  setActiveTopTab("tabBtnGold");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
   document.getElementById("viewGold")?.classList.remove("hidden");
@@ -4093,10 +4424,7 @@ document.getElementById("tabBtnFinance")?.addEventListener("click", () => {
   saveCurrentMonthInputsToConfigStore();
   flushAutoSave();
   currentView = "finance";
-  document.getElementById("tabBtnUnified").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnYearSummary").className = "py-2 sm:py-2.5 px-3 sm:px-4 border-b-2 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap";
-  document.getElementById("tabBtnGold")?.classList.remove("border-amber-500", "text-amber-700");
-  document.getElementById("tabBtnFinance")?.classList.add("border-emerald-600", "text-emerald-700");
+  setActiveTopTab("tabBtnFinance");
   document.getElementById("viewUnified").classList.add("hidden");
   document.getElementById("viewYearSummary").classList.add("hidden");
   document.getElementById("viewGold")?.classList.add("hidden");
@@ -4203,14 +4531,14 @@ const btnFilterWorkedMonths = document.getElementById("btnFilterWorkedMonths");
 if (btnFilterAllMonths && btnFilterWorkedMonths) {
   btnFilterAllMonths.addEventListener("click", () => {
     filterOnlyWorkedMonths = false;
-    btnFilterAllMonths.className = "px-2.5 py-1 rounded font-bold transition bg-blue-600 text-white shadow-xs";
-    btnFilterWorkedMonths.className = "px-2.5 py-1 rounded font-semibold transition text-slate-700 hover:text-blue-700 flex items-center gap-1";
+    btnFilterAllMonths.className = "px-2.5 py-1 rounded-md font-semibold transition bg-white text-[#0F172A] shadow-2xs";
+    btnFilterWorkedMonths.className = "px-2.5 py-1 rounded-md font-medium transition text-[#64748B] hover:text-[#0F172A] flex items-center gap-1";
     renderYearSummary();
   });
   btnFilterWorkedMonths.addEventListener("click", () => {
     filterOnlyWorkedMonths = true;
-    btnFilterWorkedMonths.className = "px-2.5 py-1 rounded font-bold transition bg-blue-600 text-white shadow-xs flex items-center gap-1";
-    btnFilterAllMonths.className = "px-2.5 py-1 rounded font-semibold transition text-slate-700 hover:text-blue-700";
+    btnFilterWorkedMonths.className = "px-2.5 py-1 rounded-md font-semibold transition bg-white text-[#0F172A] shadow-2xs flex items-center gap-1";
+    btnFilterAllMonths.className = "px-2.5 py-1 rounded-md font-medium transition text-[#64748B] hover:text-[#0F172A]";
     renderYearSummary();
   });
 }
@@ -4429,6 +4757,19 @@ function buildExportWorkbook() {
   ]);
 
   const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
+  // Gắn ghi chú ẩn vào đúng ô OT trong file Excel (tương thích Excel & Google Sheets)
+  for (let day = 1; day <= totalDays; day++) {
+    const rData = mData[day];
+    if (!rData || !rData.notes || typeof rData.notes !== "object") continue;
+    OT_NOTE_FIELDS.forEach((field, idx) => {
+      const noteTxt = String(rData.notes[field] || "").trim();
+      if (!noteTxt) return;
+      const cellRef = XLSX.utils.encode_cell({ r: 2 + day, c: 3 + idx });
+      if (!ws1[cellRef]) ws1[cellRef] = { t: "s", v: "" };
+      ws1[cellRef].c = [{ a: "Ghi chú", t: noteTxt }];
+      ws1[cellRef].c.hidden = true;
+    });
+  }
   XLSX.utils.book_append_sheet(wb, ws1, `Cham Cong T${currentMonth}_${currentYear}`);
 
   // --- SHEET 2: BẢNG THỐNG KÊ 12 THÁNG TRONG NĂM ---
@@ -4571,11 +4912,11 @@ function updateBackendBadge(online, text) {
   const badge = document.getElementById("backendStatusBadge");
   if (!badge) return;
   if (online) {
-    badge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-300";
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ${text || "Backend Online (SQLite)"}`;
+    badge.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-md text-[#059669] bg-emerald-50/70 border border-emerald-200/80";
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span><span class="hidden sm:inline">${text || "Đã kết nối"}</span>`;
   } else {
-    badge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-300";
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> ${text || "Chế độ Offline (Trình duyệt)"}`;
+    badge.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-md text-[#B45309] bg-amber-50/70 border border-amber-200/80";
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span><span class="hidden sm:inline">${text || "Ngoại tuyến"}</span>`;
   }
 }
 
@@ -4583,14 +4924,16 @@ function showToast(message, type = "success") {
   const container = document.getElementById("toastContainer");
   if (!container) return;
   const toast = document.createElement("div");
-  const bg = type === "success" ? "bg-emerald-600 text-white" : "bg-slate-800 text-white";
-  toast.className = `${bg} px-4 py-2.5 rounded-lg shadow-lg text-xs md:text-sm font-medium flex items-center gap-2 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
-  toast.innerHTML = `<i class="fa-solid fa-${type === 'success' ? 'circle-check' : 'circle-info'}"></i> <span>${message}</span>`;
+  const iconCls = type === "error"
+    ? "fa-circle-exclamation text-red-400"
+    : (type === "success" ? "fa-circle-check text-emerald-400" : "fa-circle-info text-blue-400");
+  toast.className = "bg-[#0F172A] text-white border border-slate-700 px-3.5 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 pointer-events-auto transition-all duration-200 transform translate-y-2 opacity-0";
+  toast.innerHTML = `<i class="fa-solid ${iconCls}"></i> <span>${message}</span>`;
   container.appendChild(toast);
   setTimeout(() => { toast.classList.remove("translate-y-2", "opacity-0"); }, 10);
   setTimeout(() => {
     toast.classList.add("opacity-0", "translate-y-2");
-    setTimeout(() => toast.remove(), 300);
+    setTimeout(() => toast.remove(), 250);
   }, 2500);
 }
 
@@ -4884,12 +5227,15 @@ let cloudFinanceDataCache = {};
 function updateCloudBadge(online, text) {
   const badge = document.getElementById("backendStatusBadge");
   if (!badge) return;
+  const shortLabel = online ? "Đã đồng bộ" : "Ngoại tuyến";
   if (online) {
-    badge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-2xs";
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ${text || "Firebase Realtime (Tự động)"}`;
+    badge.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-md text-[#059669] bg-emerald-50/70 border border-emerald-200/80";
+    badge.title = text || "Firebase Realtime (Đồng bộ tự động)";
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span><span class="hidden sm:inline">${shortLabel}</span>`;
   } else {
-    badge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-300";
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> ${text || "Chế độ Offline (Chưa kết nối Cloud)"}`;
+    badge.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-md text-[#B45309] bg-amber-50/70 border border-amber-200/80";
+    badge.title = text || "Chế độ Offline";
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span><span class="hidden sm:inline">${shortLabel}</span>`;
   }
 }
 
@@ -4921,6 +5267,7 @@ async function pushToFirebase(silent = false) {
           (d.ot270 !== "" && d.ot270 !== null && d.ot270 !== undefined && d.ot270 !== 0) ||
           (d.ot300 !== "" && d.ot300 !== null && d.ot300 !== undefined && d.ot300 !== 0) ||
           (d.ot390 !== "" && d.ot390 !== null && d.ot390 !== undefined && d.ot390 !== 0) ||
+          (d.notes && typeof d.notes === "object" && Object.keys(d.notes).length > 0) ||
           d.leave
         ));
       };
@@ -5292,8 +5639,8 @@ function setMobileViewMode(mode) {
 
   if (!colAtt || !colSal) return;
 
-  const activeClasses = ["bg-blue-600", "text-white", "shadow-xs"];
-  const inactiveClasses = ["text-slate-700", "hover:text-blue-700"];
+  const activeClasses = ["bg-white", "text-[#0F172A]", "font-semibold", "shadow-2xs"];
+  const inactiveClasses = ["text-[#64748B]", "font-medium", "hover:text-[#0F172A]"];
 
   function styleBtn(btn, isActive) {
     if (!btn) return;
@@ -5450,17 +5797,17 @@ function setupGoldPermissionControls() {
   btnOpen.addEventListener("click", () => {
     if (currentAuthRole !== "admin") return;
     listEl.innerHTML = employeesList.map(emp => `
-      <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200 hover:bg-amber-50/40">
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
         <div class="min-w-0">
-          <div class="font-bold text-slate-800 truncate">${emp.name}</div>
-          <div class="text-[11px] text-slate-500">MST: ${emp.cardId || "---"}</div>
+          <div class="font-semibold text-[#0F172A] truncate">${emp.name}</div>
+          <div class="text-[11px] text-[#64748B] num-font">MST: ${emp.cardId || "---"}</div>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <label class="flex items-center gap-1 cursor-pointer text-[11px] font-semibold text-amber-700">
-            <input type="checkbox" class="gold-perm-chk w-4 h-4 accent-amber-600" data-emp-id="${emp.id}" ${emp.allowGold ? "checked" : ""}> Vàng
+          <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[#B45309]">
+            <input type="checkbox" class="gold-perm-chk w-4 h-4 accent-[#B45309]" data-emp-id="${emp.id}" ${emp.allowGold ? "checked" : ""}> Vàng
           </label>
-          <label class="flex items-center gap-1 cursor-pointer text-[11px] font-semibold text-emerald-700">
-            <input type="checkbox" class="finance-perm-chk w-4 h-4 accent-emerald-600" data-emp-id="${emp.id}" ${emp.allowFinance ? "checked" : ""}> Thu Chi
+          <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[#0F766E]">
+            <input type="checkbox" class="finance-perm-chk w-4 h-4 accent-[#0F766E]" data-emp-id="${emp.id}" ${emp.allowFinance ? "checked" : ""}> Thu Chi
           </label>
         </div>
       </div>
@@ -5751,6 +6098,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setupGoldPermissionControls();
   setupAdminSecurityControls();
   setupMobileResponsiveControls();
+  setupOtNoteInteractions();
   setupAuthenticationControls();
   checkAuthentication();
   setupSingleSessionGuard();

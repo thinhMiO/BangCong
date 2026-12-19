@@ -133,11 +133,11 @@
         persistAndRender("Đồng bộ giá vàng trực tiếp", `SJC & DOJI (${apiTime})`);
       }
       if (!silent) {
-        U().showGoldToast(`✅ Đã cập nhật giá SJC & DOJI trực tiếp (${apiTime})!`);
+        U().showGoldToast(`Đã cập nhật giá SJC & DOJI trực tiếp (${apiTime}).`);
       }
     } catch (err) {
       if (!silent) {
-        U().showGoldToast("⚠️ Không thể tải giá vàng trực tiếp: " + err.message, "error");
+        U().showGoldToast("Không thể tải giá vàng trực tiếp: " + err.message, "error");
       }
     } finally {
       isFetchingLivePrices = false;
@@ -156,7 +156,7 @@
       if (g.deadline) {
         const diff = U().daysBetween(today, g.deadline);
         if (diff !== null && diff >= 0 && diff <= 30) {
-          alerts.push(`🎯 Mục tiêu "${g.title}" sắp đến hạn (${U().formatDateVN(g.deadline)}, còn ${diff} ngày).`);
+          alerts.push(`Mục tiêu "${g.title}" sắp đến hạn (${U().formatDateVN(g.deadline)}, còn ${diff} ngày).`);
         }
       }
     });
@@ -164,7 +164,7 @@
       if (sv.maturityDate && sv.status !== "Đã tất toán") {
         const diff = U().daysBetween(today, sv.maturityDate);
         if (diff !== null && diff >= 0 && diff <= 14) {
-          alerts.push(`🏦 Khoản tiết kiệm ${U().formatVND(sv.amount)} tại ${sv.bank || "Ngân hàng"} sắp đáo hạn (${U().formatDateVN(sv.maturityDate)}, còn ${diff} ngày).`);
+          alerts.push(`Khoản tiết kiệm ${U().formatVND(sv.amount)} tại ${sv.bank || "Ngân hàng"} sắp đáo hạn (${U().formatDateVN(sv.maturityDate)}, còn ${diff} ngày).`);
         }
       }
     });
@@ -182,109 +182,109 @@
     const hasDemo = S().hasDemoData(state);
 
     const themeShell = isDark
-      ? "bg-slate-900 text-slate-100 border-slate-700"
-      : "bg-slate-50 text-slate-900 border-slate-200";
+      ? "bg-[#0B1120] text-slate-100 border-slate-800"
+      : "bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]";
     const cardCls = isDark
-      ? "bg-slate-800 border-slate-700 text-slate-100"
-      : "bg-white border-slate-200 text-slate-900";
-    const mutedCls = isDark ? "text-slate-400" : "text-slate-500";
+      ? "bg-[#111827] border-slate-800 text-slate-100"
+      : "bg-white border-[#E2E8F0] text-[#0F172A]";
+    const mutedCls = isDark ? "text-slate-400" : "text-[#64748B]";
     const inputCls = isDark
-      ? "bg-slate-900 border-slate-600 text-slate-100 placeholder-slate-500"
-      : "bg-white border-slate-300 text-slate-900 placeholder-slate-400";
+      ? "bg-[#0B1120] border-slate-700 text-slate-100 placeholder-slate-500 focus:border-amber-600 outline-none"
+      : "bg-white border-[#CBD5E1] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#B45309] outline-none";
 
     root.innerHTML = `
-      <div class="rounded-xl border ${themeShell} overflow-hidden shadow-sm pb-16 lg:pb-0 transition-colors">
-        <!-- TOP HEADER -->
-        <div class="px-4 py-3 border-b ${isDark ? "border-slate-700 bg-slate-800/80" : "border-amber-200 bg-gradient-to-r from-amber-50 via-yellow-50 to-white"} flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-yellow-600 text-white flex items-center justify-center shadow">
-              <i class="fa-solid fa-coins"></i>
+      <div class="rounded-xl border ${themeShell} overflow-hidden pb-16 lg:pb-0 transition-colors">
+        <!-- PRIVATE WEALTH HEADER -->
+        <div class="px-5 py-4 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg ${isDark ? "bg-amber-950/80 text-amber-400 border border-amber-800/60" : "bg-amber-50 text-[#B45309] border border-amber-200"} flex items-center justify-center">
+              <i class="fa-solid fa-coins text-sm"></i>
             </div>
             <div>
-              <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
-                Quản Lý Mua Vàng Cá Nhân
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isDark ? "bg-amber-900/60 text-amber-300" : "bg-amber-100 text-amber-800"}">${U().escapeHtml(getCurrentEmployeeLabel())}</span>
+              <h2 class="font-bold text-base tracking-tight flex flex-wrap items-center gap-2">
+                <span>Danh mục tài sản vàng</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${isDark ? "bg-slate-800 text-slate-300 border border-slate-700" : "bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]"}">${U().escapeHtml(getCurrentEmployeeLabel())}</span>
               </h2>
-              <p class="text-[11px] ${mutedCls}">Theo dõi tài sản vàng cá nhân • Chế độ tính Lãi/Lỗ: <b>${portfolio.plMode === "sell" ? "Giá bán ra hiện tại" : "Giá mua vào hiện tại"}</b></p>
+              <p class="text-xs ${mutedCls} mt-0.5">Định giá theo: <span class="font-medium ${isDark ? "text-slate-200" : "text-[#334155]"}">${portfolio.plMode === "sell" ? "Giá bán ra hiện tại" : "Giá mua vào hiện tại"}</span></p>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-2">
             ${hasDemo ? `
-              <button type="button" data-gold-action="clear-demo" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1 shadow-xs">
-                <i class="fa-solid fa-broom"></i> Xóa toàn bộ dữ liệu demo
+              <button type="button" data-gold-action="clear-demo" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-medium inline-flex items-center gap-1.5 transition">
+                <i class="fa-regular fa-trash-can text-[11px]"></i> Xóa dữ liệu demo
               </button>
             ` : `
-              <button type="button" data-gold-action="seed-demo" class="px-2.5 py-1.5 rounded-lg ${isDark ? "bg-slate-700 hover:bg-slate-600 text-amber-300" : "bg-amber-100 hover:bg-amber-200 text-amber-900"} text-xs font-semibold flex items-center gap-1">
-                <i class="fa-solid fa-flask"></i> Nạp DEMO DATA
+              <button type="button" data-gold-action="seed-demo" class="px-3 py-1.5 rounded-lg border ${isDark ? "border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300" : "border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569]"} text-xs font-medium inline-flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-flask text-[11px]"></i> Dữ liệu mẫu
               </button>
             `}
-            <button type="button" data-gold-action="toggle-theme" class="px-2.5 py-1.5 rounded-lg border ${isDark ? "border-slate-600 bg-slate-700 text-amber-300" : "border-slate-300 bg-white text-slate-700"} text-xs font-semibold flex items-center gap-1">
-              <i class="fa-solid ${isDark ? "fa-sun" : "fa-moon"}"></i> ${isDark ? "Sáng" : "Tối"}
+            <button type="button" data-gold-action="toggle-theme" class="px-2.5 py-1.5 rounded-lg border ${isDark ? "border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200" : "border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569]"} text-xs font-medium inline-flex items-center gap-1.5 transition">
+              <i class="fa-regular ${isDark ? "fa-sun" : "fa-moon"}"></i> ${isDark ? "Sáng" : "Tối"}
             </button>
-            <button type="button" data-gold-action="open-add-tx" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs">
-              <i class="fa-solid fa-plus"></i> Thêm lần mua
+            <button type="button" data-gold-action="open-add-tx" class="px-3.5 py-1.5 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-plus text-[10px]"></i> Thêm giao dịch
             </button>
           </div>
         </div>
 
         ${alerts.length ? `
-          <div class="px-4 py-2 bg-amber-500/15 border-b border-amber-400/40 text-xs space-y-1">
-            ${alerts.map(a => `<div class="font-medium text-amber-700 dark:text-amber-300">${U().escapeHtml(a)}</div>`).join("")}
+          <div class="px-5 py-2.5 ${isDark ? "bg-amber-950/40 border-slate-800 text-amber-300" : "bg-[#FEFCE8] border-amber-200/80 text-[#854D0E]"} border-b text-xs space-y-1">
+            ${alerts.map(a => `<div class="font-medium flex items-center gap-2"><i class="fa-regular fa-bell text-[#B45309]"></i><span>${U().escapeHtml(a)}</span></div>`).join("")}
           </div>
         ` : ""}
 
-        <div class="flex flex-col lg:flex-row min-h-[620px]">
-          <!-- DESKTOP SIDEBAR -->
-          <aside class="hidden lg:flex lg:w-56 shrink-0 flex-col border-r ${isDark ? "border-slate-700 bg-slate-800/50" : "border-slate-200 bg-white"} p-2.5 gap-1">
+        <div class="flex flex-col lg:flex-row min-h-[640px]">
+          <!-- DESKTOP SIDEBAR (220px clean rail) -->
+          <aside class="hidden lg:flex lg:w-[220px] shrink-0 flex-col border-r ${isDark ? "border-slate-800 bg-[#0B1120]" : "border-[#E2E8F0] bg-transparent"} p-3 gap-0.5">
             ${MENU_ITEMS.map(m => {
               const active = activePage === m.id;
               return `
                 <button type="button" data-gold-nav="${m.id}"
-                  class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 transition ${active
-                    ? "bg-amber-500 text-white shadow-xs"
-                    : (isDark ? "text-slate-300 hover:bg-slate-700" : "text-slate-700 hover:bg-amber-50")}">
-                  <i class="fa-solid ${m.icon} w-4 text-center"></i>
+                  class="w-full text-left px-3 py-2 rounded-lg text-[13px] flex items-center gap-2.5 transition ${active
+                    ? (isDark ? "bg-amber-950/60 text-amber-400 font-semibold" : "bg-amber-50 text-[#B45309] font-semibold")
+                    : (isDark ? "text-slate-400 hover:bg-slate-800/70 hover:text-slate-200 font-medium" : "text-[#475569] hover:bg-white hover:text-[#0F172A] font-medium")}">
+                  <i class="fa-solid ${m.icon} w-4 text-center text-xs ${active ? "" : "opacity-70"}"></i>
                   <span>${m.label}</span>
                 </button>
               `;
             }).join("")}
           </aside>
 
-          <!-- MOBILE HORIZONTAL MENU STRIP (cho 6 mục phụ) -->
-          <div class="lg:hidden flex overflow-x-auto gap-1.5 px-3 py-2 border-b ${isDark ? "border-slate-700 bg-slate-800" : "border-slate-200 bg-white"}">
+          <!-- MOBILE HORIZONTAL MENU STRIP -->
+          <div class="lg:hidden flex overflow-x-auto gap-1.5 px-3 py-2.5 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} scrollbar-none">
             ${MENU_ITEMS.map(m => {
               const active = activePage === m.id;
               return `
                 <button type="button" data-gold-nav="${m.id}"
-                  class="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ${active
-                    ? "bg-amber-500 text-white"
-                    : (isDark ? "bg-slate-700 text-slate-300" : "bg-slate-100 text-slate-700")}">
-                  <i class="fa-solid ${m.icon}"></i> ${m.label}
+                  class="shrink-0 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition ${active
+                    ? (isDark ? "bg-amber-950/70 text-amber-400 font-semibold border border-amber-800" : "bg-amber-50 text-[#B45309] font-semibold border border-amber-200")
+                    : (isDark ? "text-slate-400 hover:text-slate-200 font-medium" : "text-[#64748B] hover:text-[#0F172A] font-medium")}">
+                  <i class="fa-solid ${m.icon} text-[11px]"></i> ${m.label}
                 </button>
               `;
             }).join("")}
           </div>
 
           <!-- MAIN CONTENT -->
-          <section class="flex-1 p-3 sm:p-5 overflow-x-hidden">
+          <section class="flex-1 p-4 sm:p-6 overflow-x-hidden">
             ${renderPageContent(portfolio, cardCls, mutedCls, inputCls, isDark)}
           </section>
         </div>
 
         <!-- MOBILE BOTTOM NAVIGATION -->
-        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t ${isDark ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"} flex justify-around py-1.5 shadow-lg no-print">
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t ${isDark ? "bg-[#0B1120] border-slate-800" : "bg-white border-[#E2E8F0]"} flex justify-around py-1.5 no-print">
           ${MOBILE_PRIMARY_IDS.map(id => {
             const item = MENU_ITEMS.find(m => m.id === id);
             const active = activePage === id;
             return `
-              <button type="button" data-gold-nav="${id}" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-semibold ${active ? "text-amber-600" : mutedCls}">
-                <i class="fa-solid ${item.icon} text-base"></i>
+              <button type="button" data-gold-nav="${id}" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-medium ${active ? "text-[#B45309] font-semibold" : mutedCls}">
+                <i class="fa-solid ${item.icon} text-sm"></i>
                 <span>${item.label}</span>
               </button>
             `;
           }).join("")}
-          <button type="button" data-gold-action="open-add-tx" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-bold text-amber-600">
-            <i class="fa-solid fa-circle-plus text-base"></i>
+          <button type="button" data-gold-action="open-add-tx" class="flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-semibold text-[#B45309]">
+            <i class="fa-solid fa-circle-plus text-sm"></i>
             <span>Mua mới</span>
           </button>
         </nav>
@@ -318,98 +318,89 @@
   // 1. DASHBOARD TỔNG QUAN
   function renderOverviewPage(portfolio, cardCls, mutedCls) {
     const plPositive = portfolio.grandProfitLoss >= 0;
-    const plColor = !portfolio.anyPriced ? mutedCls : (plPositive ? "text-emerald-600" : "text-rose-600");
+    const plColor = !portfolio.anyPriced ? mutedCls : (plPositive ? "text-[#059669]" : "text-[#DC2626]");
 
     const activeHoldings = portfolio.activeHoldings.filter(h => h.totalChi > 0);
     const holdingBreakdownHtml = activeHoldings.length
-      ? activeHoldings.map(h => `<div class="flex justify-between text-xs"><span class="${mutedCls}">${U().escapeHtml(h.goldTypeName)}:</span><b>${U().formatChi(h.totalChi)} chỉ</b></div>`).join("")
-      : `<div class="text-xs ${mutedCls}">Chưa có dữ liệu mua vàng</div>`;
+      ? activeHoldings.map(h => `<div class="flex justify-between text-xs"><span class="${mutedCls}">${U().escapeHtml(h.goldTypeName)}</span><b class="tabular-nums">${U().formatChi(h.totalChi)} chỉ</b></div>`).join("")
+      : `<div class="text-xs ${mutedCls}">Chưa có dữ liệu nắm giữ</div>`;
 
     const pricesList = Object.values(state.prices || {});
     const recentTx = [...state.transactions].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
-    const totalSavings = (state.savings || []).reduce((s, x) => s + U.safeNum(x.amount, 0), 0);
+    const totalSavings = (state.savings || []).reduce((s, x) => s + U().safeNum(x.amount, 0), 0);
     const mainGoal = (state.goals || [])[0] || null;
 
-    let goalHtml = `<div class="text-xs ${mutedCls}">Chưa thiết lập mục tiêu mua vàng. <button type="button" data-gold-nav="goals" class="text-amber-600 font-bold underline">Tạo ngay</button></div>`;
+    let goalHtml = `<div class="text-xs ${mutedCls}">Chưa thiết lập mục tiêu. <button type="button" data-gold-nav="goals" class="text-[#B45309] font-semibold hover:underline">Tạo kế hoạch</button></div>`;
     if (mainGoal) {
-      const targetAmt = U.safeNum(mainGoal.targetAmount, 0);
+      const targetAmt = U().safeNum(mainGoal.targetAmount, 0);
       const accumulated = portfolio.grandCurrentValue + totalSavings;
       const pct = targetAmt > 0 ? Math.min(100, (accumulated / targetAmt) * 100) : 0;
       const remaining = Math.max(0, targetAmt - accumulated);
       goalHtml = `
-        <div class="space-y-2 text-xs">
-          <div class="flex justify-between font-bold">
+        <div class="space-y-2.5 text-xs">
+          <div class="flex justify-between font-semibold">
             <span>${U().escapeHtml(mainGoal.title)}</span>
-            <span class="text-amber-600">${pct.toFixed(1)}%</span>
+            <span class="text-[#B45309] tabular-nums">${pct.toFixed(1)}%</span>
           </div>
-          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-500 to-yellow-500 rounded-full" style="width:${pct}%"></div>
+          <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-[#B45309] rounded-full" style="width:${pct}%"></div>
           </div>
-          <div class="grid grid-cols-3 gap-2 pt-1">
-            <div><span class="${mutedCls} block">Mục tiêu</span><b>${U().formatVND(targetAmt)}</b></div>
-            <div><span class="${mutedCls} block">Đã tích lũy</span><b class="text-emerald-600">${U().formatVND(accumulated)}</b></div>
-            <div><span class="${mutedCls} block">Còn thiếu</span><b class="text-amber-600">${U().formatVND(remaining)}</b></div>
+          <div class="grid grid-cols-3 gap-2 pt-1 tabular-nums">
+            <div><span class="${mutedCls} block text-[11px]">Mục tiêu</span><b>${U().formatVND(targetAmt)}</b></div>
+            <div><span class="${mutedCls} block text-[11px]">Tích lũy</span><b class="text-[#059669]">${U().formatVND(accumulated)}</b></div>
+            <div><span class="${mutedCls} block text-[11px]">Còn thiếu</span><b>${U().formatVND(remaining)}</b></div>
           </div>
         </div>
       `;
     }
 
     return `
-      <div class="space-y-4">
-        <!-- QUICK ACTIONS -->
-        <div class="flex flex-wrap gap-2">
-          <button type="button" data-gold-action="open-add-tx" class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">+ Thêm lần mua</button>
-          <button type="button" data-gold-action="fetch-live-prices" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"><i class="fa-solid fa-arrows-rotate"></i> Lấy giá SJC & DOJI hôm nay</button>
-          <button type="button" data-gold-nav="prices" class="px-3 py-2 rounded-lg border border-amber-500 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-bold flex items-center gap-1.5">Bảng giá & Nhập tay</button>
-          <button type="button" data-gold-nav="savings" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-500/10 text-xs font-semibold flex items-center gap-1.5">+ Thêm tiền tiết kiệm</button>
-          <button type="button" data-gold-nav="invoices" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-500/10 text-xs font-semibold flex items-center gap-1.5">+ Thêm hóa đơn</button>
-          <button type="button" data-gold-nav="reports" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-500/10 text-xs font-semibold flex items-center gap-1.5">Xem báo cáo</button>
+      <div class="space-y-5">
+        <!-- QUICK ACTIONS (Subtle Private Wealth toolbar) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-gold-action="open-add-tx" class="px-3.5 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-plus text-[10px]"></i> Thêm lần mua
+          </button>
+          <button type="button" data-gold-action="fetch-live-prices" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 ${cardCls} hover:border-[#B45309] text-xs font-semibold inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-arrows-rotate text-[#B45309] text-[11px]"></i> Cập nhật giá SJC &amp; DOJI
+          </button>
+          <button type="button" data-gold-nav="prices" class="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-medium inline-flex items-center gap-1.5 transition">Bảng giá</button>
+          <button type="button" data-gold-nav="savings" class="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-medium inline-flex items-center gap-1.5 transition">Quỹ tiết kiệm</button>
+          <button type="button" data-gold-nav="reports" class="px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-medium inline-flex items-center gap-1.5 transition">Báo cáo</button>
         </div>
 
-        <!-- 4 SUMMARY CARDS -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="text-xs font-semibold ${mutedCls} mb-1 flex items-center justify-between">
-              <span>Tổng vàng đang sở hữu</span>
-              <i class="fa-solid fa-coins text-amber-500"></i>
-            </div>
-            <div class="text-xl font-extrabold text-amber-600 mb-2">${U().formatChi(portfolio.grandTotalChi)} chỉ</div>
-            <div class="space-y-1 border-t border-slate-200 dark:border-slate-700 pt-2">${holdingBreakdownHtml}</div>
+        <!-- 4 SUMMARY KPI CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="text-xs font-medium ${mutedCls} mb-2">Tổng vàng nắm giữ</div>
+            <div class="text-2xl font-bold text-[#B45309] tabular-nums tracking-tight">${U().formatChi(portfolio.grandTotalChi)} <span class="text-sm font-semibold">chỉ</span></div>
+            <div class="space-y-1.5 border-t border-slate-200/80 dark:border-slate-800 pt-3 mt-3">${holdingBreakdownHtml}</div>
           </div>
 
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="text-xs font-semibold ${mutedCls} mb-1 flex items-center justify-between">
-              <span>Tổng vốn đã bỏ ra</span>
-              <i class="fa-solid fa-wallet text-blue-500"></i>
-            </div>
-            <div class="text-xl font-extrabold">${U().formatVND(portfolio.grandTotalCapital)}</div>
-            <div class="text-xs ${mutedCls} mt-2">
-              Giá vốn TB chung: <b>${portfolio.grandTotalChi > 0 ? U().formatVND(portfolio.grandTotalCapital / portfolio.grandTotalChi) : "0 ₫"}/chỉ</b>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="text-xs font-medium ${mutedCls} mb-2">Tổng vốn đầu tư</div>
+            <div class="text-2xl font-bold tabular-nums tracking-tight">${U().formatVND(portfolio.grandTotalCapital)}</div>
+            <div class="text-xs ${mutedCls} mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 tabular-nums">
+              Giá vốn TB: <b class="text-current">${portfolio.grandTotalChi > 0 ? U().formatVND(portfolio.grandTotalCapital / portfolio.grandTotalChi) : "0 ₫"}/chỉ</b>
             </div>
           </div>
 
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="text-xs font-semibold ${mutedCls} mb-1 flex items-center justify-between">
-              <span>Giá trị vàng hiện tại</span>
-              <i class="fa-solid fa-sack-dollar text-amber-500"></i>
-            </div>
-            <div class="text-xl font-extrabold text-amber-600">
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="text-xs font-medium ${mutedCls} mb-2">Giá trị thị trường</div>
+            <div class="text-2xl font-bold tabular-nums tracking-tight text-[#B45309]">
               ${portfolio.anyPriced ? U().formatVND(portfolio.grandCurrentValue) : "Chưa có giá"}
             </div>
-            <div class="text-xs ${mutedCls} mt-2">
-              ${portfolio.anyPriced ? (portfolio.allPriced ? "Đã cập nhật đủ giá thị trường" : "Một số loại chưa nhập giá hiện tại") : "Vào mục Giá vàng để nhập giá hiện tại"}
+            <div class="text-xs ${mutedCls} mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+              ${portfolio.anyPriced ? (portfolio.allPriced ? "Đã đồng bộ đủ bảng giá" : "Một số loại chưa cập nhật giá") : "Cập nhật giá để định giá tài sản"}
             </div>
           </div>
 
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="text-xs font-semibold ${mutedCls} mb-1 flex items-center justify-between">
-              <span>Lãi / Lỗ</span>
-              <i class="fa-solid fa-chart-line ${plColor}"></i>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="text-xs font-medium ${mutedCls} mb-2">Lãi / Lỗ tạm tính</div>
+            <div class="text-2xl font-bold tabular-nums tracking-tight ${plColor}">
+              ${portfolio.anyPriced ? U().formatSignedVND(portfolio.grandProfitLoss) : "—"}
             </div>
-            <div class="text-xl font-extrabold ${plColor}">
-              ${portfolio.anyPriced ? U().formatSignedVND(portfolio.grandProfitLoss) : "---"}
-            </div>
-            <div class="text-xs font-bold ${plColor} mt-2">
+            <div class="text-xs font-semibold tabular-nums ${plColor} mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800">
               ${portfolio.anyPriced ? U().formatPercent(portfolio.grandProfitLossPct) : "Chờ cập nhật giá"}
             </div>
           </div>
@@ -417,37 +408,37 @@
 
         <!-- GIÁ VÀNG HIỆN TẠI & BIỂU ĐỒ -->
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-sm">Giá vàng hiện tại (₫/chỉ)</h3>
-              <button type="button" data-gold-nav="prices" class="text-xs text-amber-600 font-semibold hover:underline">Cập nhật</button>
+          <div class="p-5 rounded-xl border ${cardCls}">
+            <div class="flex items-center justify-between mb-3.5">
+              <h3 class="font-semibold text-sm">Bảng giá niêm yết (₫/chỉ)</h3>
+              <button type="button" data-gold-nav="prices" class="text-xs text-[#B45309] font-medium hover:underline">Chi tiết</button>
             </div>
             ${pricesList.length ? `
-              <div class="space-y-2.5 text-xs">
+              <div class="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
                 ${pricesList.map(p => `
-                  <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div class="flex justify-between font-bold mb-1">
-                      <span>${U().escapeHtml(p.goldTypeName)} ${p.isDemo ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded">DEMO</span>' : ''}</span>
-                      <span class="text-[10px] ${mutedCls}">${U().escapeHtml(p.updatedAt || "")}</span>
+                  <div class="py-2.5 first:pt-0 last:pb-0">
+                    <div class="flex justify-between font-semibold mb-1">
+                      <span>${U().escapeHtml(p.goldTypeName)} ${p.isDemo ? '<span class="text-[10px] px-1.5 py-0.5 bg-amber-100 text-[#B45309] rounded">DEMO</span>' : ''}</span>
+                      <span class="text-[10px] font-normal ${mutedCls}">${U().escapeHtml(p.updatedAt || "")}</span>
                     </div>
-                    <div class="flex justify-between">
-                      <span class="${mutedCls}">Mua vào: <b class="text-emerald-600">${U().formatVND(p.buyPricePerChi)}</b></span>
-                      <span class="${mutedCls}">Bán ra: <b class="text-amber-600">${U().formatVND(p.sellPricePerChi)}</b></span>
+                    <div class="flex justify-between tabular-nums">
+                      <span class="${mutedCls}">Mua vào: <b class="text-[#059669]">${U().formatVND(p.buyPricePerChi)}</b></span>
+                      <span class="${mutedCls}">Bán ra: <b class="text-[#B45309]">${U().formatVND(p.sellPricePerChi)}</b></span>
                     </div>
                   </div>
                 `).join("")}
               </div>
             ` : `
-              <div class="text-xs ${mutedCls} py-6 text-center">
-                Chưa có dữ liệu giá vàng. Hệ thống <b>không tự bịa giá</b>.<br>
-                <button type="button" data-gold-nav="prices" class="mt-2 px-3 py-1.5 rounded bg-amber-600 text-white font-semibold">Nhập giá thủ công</button>
+              <div class="text-xs ${mutedCls} py-6 text-center space-y-2">
+                <div>Chưa có dữ liệu giá vàng.</div>
+                <button type="button" data-gold-nav="prices" class="px-3 py-1.5 rounded-lg bg-[#B45309] text-white font-semibold">Cập nhật giá</button>
               </div>
             `}
           </div>
 
-          <div class="xl:col-span-2 p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <h3 class="font-bold text-sm mb-3">Biểu đồ tài sản vàng theo thời gian</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="xl:col-span-2 p-5 rounded-xl border ${cardCls}">
+            <h3 class="font-semibold text-sm mb-3.5">Tăng trưởng tài sản &amp; phân bổ danh mục</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="md:col-span-2 h-56"><canvas id="goldChartAssetOverview"></canvas></div>
               <div class="h-56"><canvas id="goldChartAllocation"></canvas></div>
             </div>
@@ -456,50 +447,50 @@
 
         <!-- LỊCH SỬ GẦN ĐÂY + MỤC TIÊU + QUỸ TIỀN -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2 p-4 rounded-xl border ${cardCls} shadow-2xs">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-sm">Lịch sử mua gần đây</h3>
-              <button type="button" data-gold-nav="transactions" class="text-xs text-amber-600 font-semibold hover:underline">Xem tất cả (${state.transactions.length})</button>
+          <div class="lg:col-span-2 p-5 rounded-xl border ${cardCls}">
+            <div class="flex items-center justify-between mb-3.5">
+              <h3 class="font-semibold text-sm">Giao dịch mua gần đây</h3>
+              <button type="button" data-gold-nav="transactions" class="text-xs text-[#B45309] font-medium hover:underline">Xem tất cả (${state.transactions.length})</button>
             </div>
             ${recentTx.length ? `
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
                   <thead>
-                    <tr class="border-b border-slate-200 dark:border-slate-700 ${mutedCls} text-left">
-                      <th class="py-1.5 pr-2">Ngày</th>
-                      <th class="py-1.5 pr-2">Loại vàng</th>
-                      <th class="py-1.5 pr-2 text-right">Khối lượng</th>
-                      <th class="py-1.5 pr-2 text-right">Tổng tiền</th>
-                      <th class="py-1.5">Cửa hàng</th>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 ${mutedCls} text-left text-[11px]">
+                      <th class="py-2 pr-2 font-medium">Ngày</th>
+                      <th class="py-2 pr-2 font-medium">Loại vàng</th>
+                      <th class="py-2 pr-2 text-right font-medium">Khối lượng</th>
+                      <th class="py-2 pr-2 text-right font-medium">Tổng thanh toán</th>
+                      <th class="py-2 font-medium">Cửa hàng</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
                     ${recentTx.map(tx => `
-                      <tr class="border-b border-slate-100 dark:border-slate-800">
-                        <td class="py-2 pr-2 whitespace-nowrap">${U().formatDateVN(tx.date)}</td>
-                        <td class="py-2 pr-2 font-semibold">${U().escapeHtml(tx.goldTypeName)} ${tx.isDemo ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded">DEMO</span>' : ''}</td>
-                        <td class="py-2 pr-2 text-right">${tx.weight} ${U().UNIT_LABELS[tx.unit] || tx.unit}</td>
-                        <td class="py-2 pr-2 text-right font-bold">${U().formatVND(tx.totalPaid)}</td>
-                        <td class="py-2">${U().escapeHtml(tx.storeName || "---")}</td>
+                      <tr class="hover:bg-slate-500/5">
+                        <td class="py-2.5 pr-2 whitespace-nowrap tabular-nums">${U().formatDateVN(tx.date)}</td>
+                        <td class="py-2.5 pr-2 font-semibold">${U().escapeHtml(tx.goldTypeName)} ${tx.isDemo ? '<span class="text-[10px] px-1.5 bg-amber-100 text-[#B45309] rounded">DEMO</span>' : ''}</td>
+                        <td class="py-2.5 pr-2 text-right tabular-nums">${tx.weight} ${U().UNIT_LABELS[tx.unit] || tx.unit}</td>
+                        <td class="py-2.5 pr-2 text-right font-semibold tabular-nums">${U().formatVND(tx.totalPaid)}</td>
+                        <td class="py-2.5 ${mutedCls}">${U().escapeHtml(tx.storeName || "—")}</td>
                       </tr>
                     `).join("")}
                   </tbody>
                 </table>
               </div>
-            ` : `<div class="text-xs ${mutedCls} py-4 text-center">Chưa có giao dịch mua vàng nào.</div>`}
+            ` : `<div class="text-xs ${mutedCls} py-6 text-center">Chưa có giao dịch mua vàng nào.</div>`}
           </div>
 
           <div class="space-y-4">
-            <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-              <h3 class="font-bold text-sm mb-2">Mục tiêu mua vàng</h3>
+            <div class="p-5 rounded-xl border ${cardCls}">
+              <h3 class="font-semibold text-sm mb-3">Mục tiêu mua vàng</h3>
               ${goalHtml}
             </div>
-            <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
+            <div class="p-5 rounded-xl border ${cardCls}">
               <div class="flex items-center justify-between mb-2">
-                <h3 class="font-bold text-sm">Quỹ tiền mua vàng</h3>
-                <button type="button" data-gold-nav="savings" class="text-xs text-amber-600 font-semibold hover:underline">Chi tiết</button>
+                <h3 class="font-semibold text-sm">Quỹ tiền mua vàng</h3>
+                <button type="button" data-gold-nav="savings" class="text-xs text-[#B45309] font-medium hover:underline">Chi tiết</button>
               </div>
-              <div class="text-lg font-extrabold text-emerald-600">${U().formatVND(totalSavings)}</div>
+              <div class="text-xl font-bold text-[#059669] tabular-nums">${U().formatVND(totalSavings)}</div>
               <div class="text-xs ${mutedCls} mt-1">${state.savings.length} khoản tiết kiệm đang theo dõi</div>
             </div>
           </div>
@@ -512,41 +503,41 @@
   function renderPortfolioPage(portfolio, cardCls, mutedCls, inputCls) {
     return `
       <div class="space-y-4">
-        <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
-          <h3 class="font-bold text-sm mb-3">Thêm loại vàng mới vào danh mục</h3>
+        <div class="p-5 rounded-xl border ${cardCls}">
+          <h3 class="font-semibold text-sm mb-3">Thêm loại vàng mới vào danh mục</h3>
           <form id="goldFormAddType" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
             <input type="text" id="gtName" required placeholder="Tên loại vàng (VD: Nhẫn tròn 9999)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="gtBrand" placeholder="Thương hiệu mặc định (DOJI, PNJ...)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="gtPurity" value="99.99%" placeholder="Độ tinh khiết" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">+ Thêm loại vàng</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white font-semibold transition">+ Thêm loại vàng</button>
           </form>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           ${portfolio.holdings.map(h => {
-            const plColor = !h.hasMarketPrice ? mutedCls : (h.profitLoss >= 0 ? "text-emerald-600" : "text-rose-600");
+            const plColor = !h.hasMarketPrice ? mutedCls : (h.profitLoss >= 0 ? "text-[#059669]" : "text-[#DC2626]");
             return `
-              <div class="p-4 rounded-xl border ${cardCls} shadow-2xs space-y-2 text-xs">
+              <div class="p-5 rounded-xl border ${cardCls} space-y-3 text-xs">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <div class="font-bold text-sm text-amber-600">${U().escapeHtml(h.goldTypeName)}</div>
-                    <div class="${mutedCls}">ID: <code>${U().escapeHtml(h.goldTypeId)}</code> • Độ tinh khiết: <b>${U().escapeHtml(h.purity)}</b></div>
+                    <div class="font-semibold text-sm text-[#B45309]">${U().escapeHtml(h.goldTypeName)}</div>
+                    <div class="${mutedCls} text-[11px] mt-0.5">Độ tinh khiết: <b class="text-current">${U().escapeHtml(h.purity)}</b></div>
                   </div>
-                  <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">${U().formatChi(h.totalChi)} chỉ</span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-[#B45309] dark:text-amber-400 border border-amber-200/80 dark:border-amber-800/60 font-semibold tabular-nums">${U().formatChi(h.totalChi)} chỉ</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <div><span class="${mutedCls} block">Giá vốn TB/chỉ</span><b>${U().formatVND(h.avgCostPerChi)}</b></div>
-                  <div><span class="${mutedCls} block">Giá thị trường/chỉ</span><b>${h.hasMarketPrice ? U().formatVND(h.marketPricePerChi) : "Chưa nhập"}</b></div>
-                  <div><span class="${mutedCls} block">Tổng giá vốn</span><b>${U().formatVND(h.totalCapital)}</b></div>
-                  <div><span class="${mutedCls} block">Giá trị hiện tại</span><b class="text-amber-600">${h.hasMarketPrice ? U().formatVND(h.currentValue) : "---"}</b></div>
+                <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 tabular-nums">
+                  <div><span class="${mutedCls} block text-[11px]">Giá vốn TB/chỉ</span><b class="mt-0.5 block">${U().formatVND(h.avgCostPerChi)}</b></div>
+                  <div><span class="${mutedCls} block text-[11px]">Giá thị trường/chỉ</span><b class="mt-0.5 block">${h.hasMarketPrice ? U().formatVND(h.marketPricePerChi) : "Chưa nhập"}</b></div>
+                  <div><span class="${mutedCls} block text-[11px]">Tổng giá vốn</span><b class="mt-0.5 block">${U().formatVND(h.totalCapital)}</b></div>
+                  <div><span class="${mutedCls} block text-[11px]">Giá trị hiện tại</span><b class="mt-0.5 block text-[#B45309]">${h.hasMarketPrice ? U().formatVND(h.currentValue) : "—"}</b></div>
                 </div>
-                <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <span class="${mutedCls}">Lãi / Lỗ:</span>
-                  <span class="font-bold ${plColor}">${h.hasMarketPrice ? `${U().formatSignedVND(h.profitLoss)} (${U().formatPercent(h.profitLossPct)})` : "Chưa có giá hiện tại"}</span>
+                <div class="flex items-center justify-between pt-3 border-t border-slate-200/80 dark:border-slate-800 tabular-nums">
+                  <span class="${mutedCls}">Lãi / Lỗ</span>
+                  <span class="font-semibold ${plColor}">${h.hasMarketPrice ? `${U().formatSignedVND(h.profitLoss)} (${U().formatPercent(h.profitLossPct)})` : "Chưa có giá"}</span>
                 </div>
                 <div class="text-[11px] ${mutedCls} flex justify-between">
-                  <span>Nơi mua gần nhất: ${U().escapeHtml(h.lastStore || "---")}</span>
-                  <span>Ngày: ${U().formatDateVN(h.lastBuyDate)}</span>
+                  <span>Nơi mua: ${U().escapeHtml(h.lastStore || "—")}</span>
+                  <span class="tabular-nums">${U().formatDateVN(h.lastBuyDate)}</span>
                 </div>
               </div>
             `;
@@ -752,30 +743,30 @@
               </h3>
               <p class="text-xs ${mutedCls}">Quy đổi tự động từ giá/lượng (÷ 10) sang VNĐ/chỉ • Nguồn trực tiếp: vang.today ${liveFeedCache ? `(Cập nhật lúc ${liveFeedCache.time} ngày ${U().formatDateVN(liveFeedCache.date)})` : ""}</p>
             </div>
-            <button type="button" data-gold-action="fetch-live-prices" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
-              <i class="fa-solid fa-arrows-rotate"></i> Cập nhật giá SJC & DOJI trực tiếp
-            </button>
-          </div>
-          ${liveItems.length ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-              ${liveItems.map(item => `
-                <div class="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
-                  <div class="font-bold text-amber-600 mb-1">${item.label}</div>
-                  <div class="flex justify-between">
-                    <span class="${mutedCls}">Mua/chỉ:</span>
-                    <b class="text-emerald-600">${U().formatVND(item.data.buy / 10)}</b>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="${mutedCls}">Bán/chỉ:</span>
-                    <b class="text-amber-600">${U().formatVND(item.data.sell / 10)}</b>
-                  </div>
-                  <div class="text-[10px] ${mutedCls} mt-1 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    Theo lượng: ${U().formatVND(item.data.buy)} / ${U().formatVND(item.data.sell)}
-                  </div>
-                </div>
-              `).join("")}
+              <button type="button" data-gold-action="fetch-live-prices" class="px-3.5 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Cập nhật giá SJC &amp; DOJI
+              </button>
             </div>
-          ` : `<div class="text-xs ${mutedCls}">Bấm nút <b>"Cập nhật giá SJC & DOJI trực tiếp"</b> để tải bảng giá mới nhất hôm nay.</div>`}
+            ${liveItems.length ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs tabular-nums">
+                ${liveItems.map(item => `
+                  <div class="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+                    <div class="font-semibold text-[#B45309] mb-2">${item.label}</div>
+                    <div class="flex justify-between py-0.5">
+                      <span class="${mutedCls}">Mua vào / chỉ</span>
+                      <b class="text-[#059669]">${U().formatVND(item.data.buy / 10)}</b>
+                    </div>
+                    <div class="flex justify-between py-0.5">
+                      <span class="${mutedCls}">Bán ra / chỉ</span>
+                      <b class="text-[#B45309]">${U().formatVND(item.data.sell / 10)}</b>
+                    </div>
+                    <div class="text-[11px] ${mutedCls} mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                      Theo lượng: ${U().formatVND(item.data.buy)} / ${U().formatVND(item.data.sell)}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<div class="text-xs ${mutedCls}">Bấm nút <b>Cập nhật giá SJC &amp; DOJI</b> để tải bảng giá mới nhất hôm nay.</div>`}
         </div>
 
         <div class="p-4 rounded-xl border ${cardCls} shadow-2xs">
@@ -793,7 +784,7 @@
             <input type="number" id="priceSell" required min="0" step="any" placeholder="Giá bán ra (₫/chỉ)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="priceSource" placeholder="Nguồn giá (VD: SJC, DOJI...)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="text" id="priceNote" placeholder="Ghi chú" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">Cập nhật giá</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold transition">Cập nhật giá</button>
           </form>
         </div>
 
@@ -1215,11 +1206,11 @@
   // MODALS (Thêm/Sửa Giao dịch + Lightbox Hóa đơn)
   function renderModals(cardCls, mutedCls, inputCls) {
     return `
-      <div id="goldTxModal" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-3">
-        <div class="w-full max-w-2xl rounded-xl border ${cardCls} shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
-          <div class="px-4 py-3 bg-gradient-to-r from-amber-600 to-yellow-600 text-white flex justify-between items-center">
-            <h3 id="goldTxModalTitle" class="font-bold text-sm">Thêm giao dịch mua vàng</h3>
-            <button type="button" data-gold-action="close-tx-modal" class="text-white text-lg">&times;</button>
+      <div id="goldTxModal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden flex items-center justify-center p-3">
+        <div class="w-full max-w-2xl rounded-xl border ${cardCls} shadow-lg max-h-[92vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+            <h3 id="goldTxModalTitle" class="font-semibold text-sm">Thêm giao dịch mua vàng</h3>
+            <button type="button" data-gold-action="close-tx-modal" class="w-7 h-7 rounded-md hover:bg-slate-500/10 flex items-center justify-center text-base">&times;</button>
           </div>
           <form id="goldTxForm" class="p-4 space-y-3 text-xs overflow-y-auto flex-1">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1275,29 +1266,29 @@
               <input type="file" id="txInvoiceFiles" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf" class="w-full">
               <div id="txPendingFilesLabel" class="text-[11px] ${mutedCls} mt-1"></div>
             </label>
-            <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-              <button type="button" data-gold-action="close-tx-modal" class="px-4 py-2 rounded-lg border font-semibold">Hủy</button>
-              <button type="submit" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">Lưu giao dịch</button>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button type="button" data-gold-action="close-tx-modal" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">Hủy</button>
+              <button type="submit" class="px-5 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white font-semibold transition">Lưu giao dịch</button>
             </div>
           </form>
         </div>
       </div>
 
-      <div id="goldTxDetailModal" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-3">
-        <div class="w-full max-w-2xl rounded-xl border ${cardCls} shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
-          <div class="px-4 py-3 bg-gradient-to-r from-amber-600 to-yellow-600 text-white flex justify-between items-center">
-            <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-receipt"></i> Chi Tiết Giao Dịch Mua Vàng</h3>
-            <button type="button" data-gold-action="close-tx-detail" class="text-white text-lg leading-none">&times;</button>
+      <div id="goldTxDetailModal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden flex items-center justify-center p-3">
+        <div class="w-full max-w-2xl rounded-xl border ${cardCls} shadow-lg max-h-[92vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+            <h3 class="font-semibold text-sm flex items-center gap-2"><i class="fa-solid fa-receipt text-[#B45309]"></i> Biên lai giao dịch mua vàng</h3>
+            <button type="button" data-gold-action="close-tx-detail" class="w-7 h-7 rounded-md hover:bg-slate-500/10 flex items-center justify-center text-base leading-none">&times;</button>
           </div>
-          <div id="goldTxDetailBody" class="p-4 overflow-y-auto flex-1 text-xs space-y-4"></div>
+          <div id="goldTxDetailBody" class="p-5 overflow-y-auto flex-1 text-xs space-y-5"></div>
         </div>
       </div>
 
-      <div id="goldInvoicePreviewModal" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
-        <div class="max-w-3xl w-full bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl">
-          <div class="px-4 py-2.5 bg-slate-800 text-white flex justify-between items-center text-xs">
-            <span id="goldInvPreviewTitle" class="font-bold">Hóa đơn</span>
-            <button type="button" data-gold-action="close-inv-preview" class="text-lg">&times;</button>
+      <div id="goldInvoicePreviewModal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-[2px] hidden flex items-center justify-center p-4">
+        <div class="max-w-3xl w-full bg-white dark:bg-[#111827] rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800">
+          <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+            <span id="goldInvPreviewTitle" class="font-semibold">Hóa đơn</span>
+            <button type="button" data-gold-action="close-inv-preview" class="w-7 h-7 rounded-md hover:bg-slate-500/10 flex items-center justify-center text-base">&times;</button>
           </div>
           <div id="goldInvPreviewBody" class="p-4 max-h-[80vh] overflow-auto flex justify-center"></div>
         </div>
@@ -1354,81 +1345,97 @@
     if (!modal || !body) return;
 
     const pl = computeTxProfitLoss(tx);
-    const plCls = !pl.hasPrice ? "text-slate-500" : (pl.pl >= 0 ? "text-emerald-600" : "text-rose-600");
+    const plCls = !pl.hasPrice ? "text-[#64748B]" : (pl.pl >= 0 ? "text-[#059669]" : "text-[#DC2626]");
     const invs = (state.invoices || []).filter(i => i.transactionId === tx.id);
     const feeTotal = U().safeNum(tx.fee, 0) + U().safeNum(tx.otherCost, 0);
+    const chiWeight = U().toChi(tx.weight, tx.unit);
+    const goldSubtotal = U().safeNum(tx.goldAmount, chiWeight * U().safeNum(tx.pricePerChi, 0));
 
     body.innerHTML = `
-      <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+      <!-- ELECTRONIC RECEIPT HEADER -->
+      <div class="pb-4 border-b border-dashed border-slate-300 dark:border-slate-700 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div class="text-base font-extrabold text-amber-600">${U().escapeHtml(tx.goldTypeName)}</div>
-          <div class="text-xs opacity-80">${U().escapeHtml(tx.brand || "Chưa ghi thương hiệu")} • Độ tinh khiết: <b>${U().escapeHtml(tx.purity || "99.99%")}</b></div>
+          <div class="text-[11px] uppercase tracking-wider text-[#64748B] font-medium">Chứng từ mua tài sản vàng</div>
+          <div class="text-lg font-bold text-[#B45309] mt-0.5">${U().escapeHtml(tx.goldTypeName)}</div>
+          <div class="text-xs text-[#64748B] mt-0.5">${U().escapeHtml(tx.brand || "Chưa ghi thương hiệu")} · Độ tinh khiết <b class="text-current">${U().escapeHtml(tx.purity || "99.99%")}</b></div>
         </div>
-        <div class="text-right">
-          <div class="text-xs opacity-75">Ngày mua</div>
-          <div class="font-bold">${U().formatDateVN(tx.date)} ${U().escapeHtml(tx.time || "")}</div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-        <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] opacity-70">Khối lượng</div>
-          <div class="font-bold text-sm">${tx.weight} ${U().UNIT_LABELS[tx.unit] || tx.unit}</div>
-          <div class="text-[11px] opacity-70">(${U().formatChi(U().toChi(tx.weight, tx.unit))} chỉ)</div>
-        </div>
-        <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] opacity-70">Giá mua / chỉ</div>
-          <div class="font-bold text-sm">${U().formatVND(tx.pricePerChi)}</div>
-          <div class="text-[11px] opacity-70">Phí: ${U().formatVND(feeTotal)}</div>
-        </div>
-        <div class="col-span-2 sm:col-span-1 p-2.5 rounded-lg border border-amber-400/50 bg-amber-500/5">
-          <div class="text-[11px] opacity-70">Tổng thanh toán</div>
-          <div class="font-extrabold text-base text-amber-600">${U().formatVND(tx.totalPaid)}</div>
-          <div class="text-[11px] font-bold ${plCls}">${pl.hasPrice ? `Lãi/Lỗ: ${U().formatSignedVND(pl.pl)} (${U().formatPercent(pl.pct)})` : "Chưa có giá hiện tại"}</div>
+        <div class="text-right tabular-nums">
+          <div class="text-[11px] text-[#64748B]">Mã HĐ: <b class="text-current">${U().escapeHtml(tx.invoiceCode || "—")}</b></div>
+          <div class="font-semibold mt-0.5">${U().formatDateVN(tx.date)} ${U().escapeHtml(tx.time || "")}</div>
+          <div class="text-[11px] text-[#64748B] mt-0.5">${U().escapeHtml(tx.paymentMethod || "—")}</div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-        <div><span class="opacity-70">Cửa hàng:</span> <b>${U().escapeHtml(tx.storeName || "---")}</b></div>
-        <div><span class="opacity-70">Địa chỉ:</span> <b>${U().escapeHtml(tx.storeAddress || "---")}</b></div>
-        <div><span class="opacity-70">Thanh toán:</span> <b>${U().escapeHtml(tx.paymentMethod || "---")}</b></div>
-        <div><span class="opacity-70">Mã hóa đơn:</span> <b>${U().escapeHtml(tx.invoiceCode || "---")}</b></div>
-        <div class="sm:col-span-2"><span class="opacity-70">Ghi chú:</span> <b>${U().escapeHtml(tx.note || "---")}</b></div>
+      <!-- TABULAR STATEMENT BREAKDOWN -->
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs tabular-nums">
+          <div class="px-4 py-2.5 flex justify-between">
+            <span class="text-[#64748B]">Khối lượng</span>
+            <span class="font-semibold">${tx.weight} ${U().UNIT_LABELS[tx.unit] || tx.unit} <span class="text-[#64748B] font-normal">(${U().formatChi(chiWeight)} chỉ)</span></span>
+          </div>
+          <div class="px-4 py-2.5 flex justify-between">
+            <span class="text-[#64748B]">Đơn giá mua / chỉ</span>
+            <span class="font-semibold">${U().formatVND(tx.pricePerChi)}</span>
+          </div>
+          <div class="px-4 py-2.5 flex justify-between">
+            <span class="text-[#64748B]">Tiền vàng</span>
+            <span class="font-medium">${U().formatVND(goldSubtotal)}</span>
+          </div>
+          <div class="px-4 py-2.5 flex justify-between">
+            <span class="text-[#64748B]">Phí &amp; chi phí khác</span>
+            <span class="font-medium">${U().formatVND(feeTotal)}</span>
+          </div>
+          <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+            <span class="font-semibold">Tổng thanh toán</span>
+            <div class="text-right">
+              <div class="font-bold text-base text-[#B45309]">${U().formatVND(tx.totalPaid)}</div>
+              <div class="text-[11px] font-semibold ${plCls}">${pl.hasPrice ? `Lãi/Lỗ hiện tại: ${U().formatSignedVND(pl.pl)} (${U().formatPercent(pl.pct)})` : "Chưa có giá hiện tại"}</div>
+            </div>
+          </div>
+        </div>
       </div>
 
+      <!-- STORE & METADATA -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+        <div><span class="text-[#64748B]">Cửa hàng:</span> <b class="ml-1">${U().escapeHtml(tx.storeName || "—")}</b></div>
+        <div><span class="text-[#64748B]">Địa chỉ:</span> <b class="ml-1">${U().escapeHtml(tx.storeAddress || "—")}</b></div>
+        <div class="sm:col-span-2"><span class="text-[#64748B]">Ghi chú:</span> <b class="ml-1">${U().escapeHtml(tx.note || "—")}</b></div>
+      </div>
+
+      <!-- ATTACHED INVOICES -->
       <div>
-        <div class="font-bold mb-2 flex items-center justify-between">
-          <span><i class="fa-solid fa-images text-amber-600 mr-1"></i> Ảnh / Hóa đơn đính kèm (${invs.length})</span>
+        <div class="font-semibold mb-2.5 flex items-center justify-between text-xs">
+          <span><i class="fa-regular fa-image text-[#64748B] mr-1.5"></i> Hóa đơn &amp; chứng từ đính kèm (${invs.length})</span>
         </div>
         ${invs.length ? `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             ${invs.map(inv => {
               const isPdf = (inv.fileType || "").includes("pdf") || (inv.fileName || "").toLowerCase().endsWith(".pdf");
               return `
-                <div class="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <div class="h-48 flex items-center justify-center cursor-pointer overflow-hidden" data-detail-inv-id="${inv.id}">
+                <div class="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-900">
+                  <div class="h-44 flex items-center justify-center cursor-pointer overflow-hidden" data-detail-inv-id="${inv.id}">
                     ${isPdf
-                      ? `<div class="text-center p-3"><i class="fa-solid fa-file-pdf text-4xl text-rose-500"></i><div class="mt-1 font-semibold">${U().escapeHtml(inv.fileName)}</div></div>`
+                      ? `<div class="text-center p-3"><i class="fa-regular fa-file-pdf text-3xl text-[#DC2626]"></i><div class="mt-1.5 font-medium">${U().escapeHtml(inv.fileName)}</div></div>`
                       : `<img src="${inv.dataUrl}" alt="${U().escapeHtml(inv.fileName)}" class="w-full h-full object-contain">`
                     }
                   </div>
-                  <div class="px-2.5 py-1.5 flex items-center justify-between text-[11px] border-t border-slate-200 dark:border-slate-700">
+                  <div class="px-3 py-2 flex items-center justify-between text-[11px] border-t border-slate-200 dark:border-slate-700">
                     <span class="truncate max-w-[140px]">${U().escapeHtml(inv.fileName)}</span>
-                    <div class="flex gap-2 shrink-0">
-                      <button type="button" data-detail-inv-id="${inv.id}" class="text-blue-600 font-bold hover:underline">Phóng to</button>
-                      <a href="${inv.dataUrl}" download="${U().escapeHtml(inv.fileName || "hoa-don")}" class="text-emerald-600 font-bold hover:underline">Tải về</a>
+                    <div class="flex gap-2.5 shrink-0">
+                      <button type="button" data-detail-inv-id="${inv.id}" class="text-[#1D4ED8] font-semibold hover:underline">Phóng to</button>
+                      <a href="${inv.dataUrl}" download="${U().escapeHtml(inv.fileName || "hoa-don")}" class="text-[#059669] font-semibold hover:underline">Tải về</a>
                     </div>
                   </div>
                 </div>
               `;
             }).join("")}
           </div>
-        ` : `<div class="p-4 text-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700 opacity-70">Chưa có ảnh hóa đơn nào cho giao dịch này.</div>`}
+        ` : `<div class="p-4 text-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[#64748B]">Chưa có ảnh hóa đơn đính kèm cho giao dịch này.</div>`}
       </div>
 
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-        <button type="button" id="btnDetailEditTx" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Sửa giao dịch</button>
-        <button type="button" data-gold-action="close-tx-detail" class="px-4 py-2 rounded-lg border font-semibold">Đóng</button>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" id="btnDetailEditTx" class="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold transition">Sửa giao dịch</button>
+        <button type="button" data-gold-action="close-tx-detail" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium hover:bg-slate-500/5 transition">Đóng</button>
       </div>
     `;
 
@@ -1539,12 +1546,12 @@
         } else if (act === "seed-demo") {
           S().seedDemoData(state);
           persistAndRender();
-          U().showGoldToast("✨ Đã nạp DEMO DATA (đã đánh dấu DEMO).");
+          U().showGoldToast("Đã nạp dữ liệu mẫu (đánh dấu DEMO).");
         } else if (act === "clear-demo") {
           if (confirm("Xóa toàn bộ dữ liệu DEMO? Dữ liệu thật của bạn sẽ được giữ nguyên.")) {
             S().clearDemoData(state);
             persistAndRender();
-            U().showGoldToast("🧹 Đã xóa toàn bộ dữ liệu DEMO.");
+            U().showGoldToast("Đã xóa toàn bộ dữ liệu DEMO.");
           }
         } else if (act === "export-json") {
           const payload = JSON.stringify(state, null, 2);
@@ -1555,7 +1562,7 @@
           a.click();
           state.backupLogs.unshift({ action: "EXPORT_JSON", records: state.transactions.length, time: U().nowDisplayDateTime() });
           persistAndRender("Sao lưu JSON", `${state.transactions.length} giao dịch`);
-          U().showGoldToast("✅ Backup JSON thành công!");
+          U().showGoldToast("Đã xuất bản sao lưu JSON thành công.");
         } else if (act === "export-excel" || act === "export-csv") {
           const rows = state.transactions.map(t => ({
             Ngay: t.date,
@@ -1707,7 +1714,7 @@
 
       document.getElementById("goldTxModal")?.classList.add("hidden");
       persistAndRender(editingTxId ? "Sửa giao dịch" : "Thêm giao dịch", `${txObj.goldTypeName} - ${txObj.weight} ${txObj.unit}`);
-      U().showGoldToast("✅ Đã lưu giao dịch mua vàng!");
+      U().showGoldToast("Đã lưu giao dịch mua vàng.");
       openTxDetailModal(txObj);
     });
 
@@ -1725,13 +1732,13 @@
           const copy = Object.assign({}, tx, { id: U().genId("tx"), date: U().todayISO(), isDemo: false });
           state.transactions.push(copy);
           persistAndRender("Nhân bản giao dịch", tx.goldTypeName);
-          U().showGoldToast("📋 Đã nhân bản giao dịch.");
+          U().showGoldToast("Đã nhân bản giao dịch.");
         } else if (act === "delete") {
           if (confirm(`Xóa giao dịch mua "${tx.goldTypeName}" ngày ${U().formatDateVN(tx.date)}?`)) {
             state.transactions = state.transactions.filter(t => t.id !== id);
             state.invoices = state.invoices.filter(i => i.transactionId !== id);
             persistAndRender("Xóa giao dịch", tx.goldTypeName);
-            U().showGoldToast("🗑️ Đã xóa giao dịch.");
+            U().showGoldToast("Đã xóa giao dịch.");
           }
         } else if (act === "invoices") {
           invoiceFilter.search = tx.invoiceCode || "";

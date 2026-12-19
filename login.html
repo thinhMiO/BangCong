@@ -11,102 +11,119 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
-    body { font-family: 'Roboto', sans-serif; }
+    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
     @media (max-width: 767px) {
       input, select, textarea { font-size: 16px !important; }
     }
   </style>
 </head>
 
-<body class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-4">
+<body class="min-h-screen bg-[#F1F5F9] text-[#0F172A] antialiased flex flex-col items-center justify-center p-4">
 
-  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
-    <!-- HEADER -->
-    <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-5 py-4 text-center">
-      <div class="w-12 h-12 rounded-full bg-white/15 mx-auto mb-2 flex items-center justify-center text-2xl shadow-inner">
-        <i class="fa-solid fa-user-shield"></i>
+  <div class="w-full max-w-[400px]">
+    <!-- MINIMAL BRAND MARK -->
+    <div class="text-center mb-6">
+      <div class="w-11 h-11 rounded-xl bg-[#0F172A] text-white mx-auto mb-3 flex items-center justify-center shadow-xs">
+        <i class="fa-solid fa-table-cells text-base"></i>
       </div>
-      <h1 class="font-bold text-base md:text-lg uppercase tracking-wide">Đăng Nhập Hệ Thống</h1>
-      <p class="text-xs text-blue-100 mt-0.5">Bảng Chấm Công, Tính Lương & Quản Lý Tài Sản</p>
+      <h1 class="text-lg font-bold tracking-tight text-[#0F172A]">Hệ thống Chấm công &amp; Tài chính</h1>
+      <p class="text-xs text-[#64748B] mt-1">Đăng nhập để xem bảng công, phiếu lương và tài sản cá nhân</p>
     </div>
 
-    <!-- TABS -->
-    <div class="flex border-b border-slate-200 bg-slate-50 text-xs sm:text-sm">
-      <button type="button" id="tabLoginEmployee"
-        class="flex-1 py-3 font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5 transition">
-        <i class="fa-solid fa-user"></i> Nhân viên tra cứu
-      </button>
-      <button type="button" id="tabLoginAdmin"
-        class="flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition">
-        <i class="fa-solid fa-shield-halved"></i> Quản lý (Admin)
-      </button>
-    </div>
-
-    <!-- FORM 1: NHÂN VIÊN CHỈ NHẬP MÃ SỐ THẺ -->
-    <form id="formLoginEmployee" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm">
-      <div id="loginKickedNotice" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 font-semibold text-xs flex items-center gap-2">
-        <i class="fa-solid fa-triangle-exclamation shrink-0 text-amber-600"></i>
-        <span>Tài khoản này vừa được đăng nhập ở thiết bị hoặc tab khác. Phiên trước đó đã tự động đăng xuất!</span>
-      </div>
-      <div id="loginEmpError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
-        <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
-        <span id="loginEmpErrorText">Mã số thẻ không đúng!</span>
-      </div>
-
-      <div>
-        <label class="block font-bold text-slate-700 mb-1">
-          <i class="fa-solid fa-credit-card text-blue-600"></i> Mã số thẻ: <span class="text-rose-500">*</span>
-        </label>
-        <input type="text" id="loginEmpCardId" name="emp_login_card_noauto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required placeholder="Nhập mã số thẻ..."
-          class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono font-bold text-blue-700 text-base sm:text-sm outline-none shadow-2xs">
-        <p class="text-[11px] text-slate-500 mt-1 italic flex items-center gap-1">
-          <i class="fa-solid fa-shield text-slate-400"></i> Hệ thống tự động kiểm tra Mã số thẻ để hiển thị đúng tên và bảng của bạn.
-        </p>
-      </div>
-
-      <button type="submit"
-        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
-        <i class="fa-solid fa-magnifying-glass"></i> Xem Bảng Chấm Công & Lương
-      </button>
-    </form>
-
-    <!-- FORM 2: QUẢN LÝ / ADMIN -->
-    <form id="formLoginAdmin" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm hidden">
-      <div id="loginAdminError" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-medium text-xs flex items-center gap-2">
-        <i class="fa-solid fa-circle-exclamation shrink-0 text-rose-600"></i>
-        <span id="loginAdminErrorText">Mật khẩu quản trị không chính xác!</span>
-      </div>
-
-      <div>
-        <label class="block font-bold text-slate-700 mb-1">
-          <i class="fa-solid fa-key text-amber-600"></i> Mật khẩu Quản trị viên (Admin): <span class="text-rose-500">*</span>
-        </label>
-        <input type="password" id="loginAdminPassword" required placeholder="Nhập mật khẩu quản trị..."
-          class="w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-medium text-base sm:text-sm outline-none shadow-2xs">
-        <p class="text-[11px] text-slate-500 mt-1 italic">
-          * Dành cho quản lý: xem tất cả nhân viên, thêm mới, sửa mã thẻ và cấu hình bảng lương.
-        </p>
-      </div>
-
-      <button type="submit"
-        class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
-        <i class="fa-solid fa-unlock-keyhole"></i> Đăng Nhập Quản Trị
-      </button>
-
-      <div class="pt-2 border-t border-slate-200 text-center">
-        <button type="button" id="btnToggleRecoveryLogin" class="text-[11px] text-amber-700 hover:underline font-semibold">
-          Bị khóa 60s hoặc quên mật khẩu? Mở khóa bằng Mã Khôi Phục
-        </button>
-        <div id="recoveryLoginBox" class="hidden mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2 text-left">
-          <label class="block font-bold text-amber-900 text-[11px]">Nhập Mã Khôi Phục Khẩn Cấp:</label>
-          <div class="flex gap-1.5">
-            <input type="text" id="loginAdminRecoveryKey" autocomplete="off" placeholder="Nhập mã tự động hoặc mã cố định..." class="flex-1 px-2.5 py-1.5 border border-amber-300 rounded font-mono text-base sm:text-xs bg-white">
-            <button type="button" id="btnSubmitRecoveryLogin" class="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">Mở khóa</button>
-          </div>
+    <!-- LOGIN CARD -->
+    <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+      <!-- SEGMENTED CONTROL TABS -->
+      <div class="p-4 pb-0">
+        <div class="grid grid-cols-2 p-1 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0]/80 text-xs">
+          <button type="button" id="tabLoginEmployee"
+            class="py-2 px-3 rounded-md font-semibold text-[#0F172A] bg-white shadow-2xs flex items-center justify-center gap-1.5 transition">
+            <i class="fa-regular fa-id-badge text-xs"></i> Nhân viên
+          </button>
+          <button type="button" id="tabLoginAdmin"
+            class="py-2 px-3 rounded-md font-medium text-[#64748B] hover:text-[#0F172A] flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-shield-halved text-xs"></i> Quản trị
+          </button>
         </div>
       </div>
-    </form>
+
+      <!-- FORM 1: NHÂN VIÊN CHỈ NHẬP MÃ SỐ THẺ -->
+      <form id="formLoginEmployee" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm">
+        <div id="loginKickedNotice" class="hidden p-3 rounded-lg bg-[#FEFCE8] border border-[#FDE047] text-[#854D0E] text-xs flex items-start gap-2 leading-relaxed">
+          <i class="fa-solid fa-circle-info shrink-0 mt-0.5 text-[#CA8A04]"></i>
+          <span>Tài khoản này vừa đăng nhập trên thiết bị hoặc tab khác. Phiên trước đó đã được đăng xuất.</span>
+        </div>
+        <div id="loginEmpError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-[#DC2626] font-medium text-xs flex items-start gap-2">
+          <i class="fa-solid fa-circle-exclamation shrink-0 mt-0.5"></i>
+          <span id="loginEmpErrorText">Mã số thẻ không đúng!</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="loginEmpCardId" class="block text-xs font-semibold text-[#334155]">
+            Mã số thẻ nhân viên <span class="text-[#DC2626]">*</span>
+          </label>
+          <input type="text" id="loginEmpCardId" name="emp_login_card_noauto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required placeholder="Nhập mã số thẻ..."
+            class="w-full px-3.5 py-3 border border-[#CBD5E1] rounded-lg bg-white text-[#0F172A] placeholder:text-[#94A3B8] font-semibold tracking-wider tabular-nums text-base sm:text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition">
+          <p class="text-[11px] text-[#64748B] leading-relaxed">
+            Hệ thống tự nhận diện hồ sơ và hiển thị đúng bảng công của bạn.
+          </p>
+        </div>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-[#0F172A] hover:bg-[#1E293B] active:bg-black text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 text-sm">
+          <span>Đăng nhập</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </form>
+
+      <!-- FORM 2: QUẢN LÝ / ADMIN -->
+      <form id="formLoginAdmin" autocomplete="off" class="p-5 space-y-4 text-xs sm:text-sm hidden">
+        <div id="loginAdminError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-[#DC2626] font-medium text-xs flex items-start gap-2">
+          <i class="fa-solid fa-circle-exclamation shrink-0 mt-0.5"></i>
+          <span id="loginAdminErrorText">Mật khẩu quản trị không chính xác!</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="loginAdminPassword" class="block text-xs font-semibold text-[#334155]">
+            Mật khẩu quản trị <span class="text-[#DC2626]">*</span>
+          </label>
+          <input type="password" id="loginAdminPassword" required placeholder="Nhập mật khẩu..."
+            class="w-full px-3.5 py-3 border border-[#CBD5E1] rounded-lg bg-white text-[#0F172A] placeholder:text-[#94A3B8] font-medium text-base sm:text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition">
+        </div>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 text-sm">
+          <i class="fa-solid fa-lock-open text-xs"></i>
+          <span>Đăng nhập Quản trị</span>
+        </button>
+
+        <div class="pt-3 border-t border-[#E2E8F0] text-center">
+          <button type="button" id="btnToggleRecoveryLogin" class="text-xs text-[#64748B] hover:text-[#0F172A] font-medium transition">
+            Mở khóa bằng Mã Khôi Phục
+          </button>
+          <div id="recoveryLoginBox" class="hidden mt-3 p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-left">
+            <label for="loginAdminRecoveryKey" class="block font-semibold text-[#334155] text-[11px]">Mã Khôi Phục Khẩn Cấp</label>
+            <div class="flex gap-2">
+              <input type="text" id="loginAdminRecoveryKey" autocomplete="off" placeholder="Nhập mã khôi phục..."
+                class="flex-1 px-3 py-2 border border-[#CBD5E1] rounded-lg tabular-nums text-base sm:text-xs bg-white text-[#0F172A] outline-none focus:border-[#1D4ED8]">
+              <button type="button" id="btnSubmitRecoveryLogin"
+                class="px-3.5 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold text-xs shrink-0 transition">
+                Mở khóa
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <p class="text-center text-[11px] text-[#94A3B8] mt-5">
+      Phiên làm việc được bảo vệ và đồng bộ an toàn
+    </p>
   </div>
 
   <script>
@@ -280,17 +297,19 @@
       const formAdmin = document.getElementById("formLoginAdmin");
 
       tabEmp.addEventListener("click", () => {
-        tabEmp.className = "flex-1 py-3 font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5 transition";
-        tabAdmin.className = "flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition";
+        tabEmp.className = "py-2 px-3 rounded-md font-semibold text-[#0F172A] bg-white shadow-2xs flex items-center justify-center gap-1.5 transition";
+        tabAdmin.className = "py-2 px-3 rounded-md font-medium text-[#64748B] hover:text-[#0F172A] flex items-center justify-center gap-1.5 transition";
         formEmp.classList.remove("hidden");
         formAdmin.classList.add("hidden");
+        document.getElementById("loginEmpCardId")?.focus();
       });
 
       tabAdmin.addEventListener("click", () => {
-        tabAdmin.className = "flex-1 py-3 font-bold border-b-2 border-amber-600 text-amber-700 bg-white flex items-center justify-center gap-1.5 transition";
-        tabEmp.className = "flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition";
+        tabAdmin.className = "py-2 px-3 rounded-md font-semibold text-[#0F172A] bg-white shadow-2xs flex items-center justify-center gap-1.5 transition";
+        tabEmp.className = "py-2 px-3 rounded-md font-medium text-[#64748B] hover:text-[#0F172A] flex items-center justify-center gap-1.5 transition";
         formAdmin.classList.remove("hidden");
         formEmp.classList.add("hidden");
+        document.getElementById("loginAdminPassword")?.focus();
       });
 
       // Employee Login (Chỉ cần Mã số thẻ)

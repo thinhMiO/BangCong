@@ -1,6 +1,6 @@
 // ========================================================
 // PERSONAL FINANCE CHARTS (finance-charts.js)
-// Biểu đồ Chart.js tính hoàn toàn từ dữ liệu giao dịch thật
+// Minimalist Fintech charts from real transaction data
 // ========================================================
 
 (function (global) {
@@ -18,10 +18,36 @@
   function renderAllCharts(state, filterYM, isDark = false) {
     if (typeof global.Chart === "undefined") return;
     const U = global.FinanceUtils;
-    const textColor = isDark ? "#e2e8f0" : "#334155";
-    const gridColor = isDark ? "rgba(148,163,184,0.15)" : "rgba(15,23,42,0.08)";
+    const textColor = isDark ? "#94A3B8" : "#64748B";
+    const gridColor = isDark ? "rgba(148,163,184,0.1)" : "#F1F5F9";
+    const tooltipBg = isDark ? "#1E293B" : "#0F172A";
+    const fontFamily = "'Be Vietnam Pro', -apple-system, sans-serif";
 
-    // Gom nhóm thu / chi / tiết kiệm theo tháng (YYYY-MM)
+    const commonPlugins = {
+      legend: {
+        labels: {
+          color: textColor,
+          boxWidth: 9,
+          boxHeight: 9,
+          usePointStyle: true,
+          pointStyle: "circle",
+          font: { family: fontFamily, size: 11, weight: "500" }
+        }
+      },
+      tooltip: {
+        backgroundColor: tooltipBg,
+        titleColor: "#F8FAFC",
+        bodyColor: "#E2E8F0",
+        padding: 10,
+        cornerRadius: 8,
+        titleFont: { family: fontFamily, size: 11, weight: "600" },
+        bodyFont: { family: fontFamily, size: 11 },
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label || ctx.label}: ${Number(ctx.raw || 0).toLocaleString("vi-VN")} ₫`
+        }
+      }
+    };
+
     const monthSet = new Set();
     state.incomes.forEach(i => { if (i.date) monthSet.add(i.date.slice(0, 7)); });
     state.expenses.forEach(e => { if (e.date) monthSet.add(e.date.slice(0, 7)); });
@@ -45,7 +71,7 @@
       savByM.push(Math.round(mSav));
     });
 
-    // 1. Thu nhập & Chi tiêu theo tháng
+    // 1. Income vs Expense by month
     const c1 = document.getElementById("finChartIncomeExpense");
     if (c1) {
       destroy("finChartIncomeExpense");
@@ -54,23 +80,27 @@
         data: {
           labels: months.length ? months : ["Chưa có dữ liệu"],
           datasets: [
-            { label: "Thu nhập (₫)", data: months.length ? incByM : [0], backgroundColor: "#10b981", borderRadius: 5 },
-            { label: "Chi tiêu (₫)", data: months.length ? expByM : [0], backgroundColor: "#f43f5e", borderRadius: 5 }
+            { label: "Thu nhập", data: months.length ? incByM : [0], backgroundColor: "#0F766E", borderRadius: 5, maxBarThickness: 28 },
+            { label: "Chi tiêu", data: months.length ? expByM : [0], backgroundColor: "#DC2626", borderRadius: 5, maxBarThickness: 28 }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: commonPlugins,
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
-            y: { ticks: { color: textColor, callback: v => Number(v).toLocaleString("vi-VN") }, grid: { color: gridColor } }
+            x: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { display: false }, border: { display: false } },
+            y: {
+              ticks: { color: textColor, font: { family: fontFamily, size: 11 }, callback: v => Number(v).toLocaleString("vi-VN") },
+              grid: { color: gridColor },
+              border: { display: false }
+            }
           }
         }
       });
     }
 
-    // 2. Chi tiêu theo nhóm danh mục (tháng đang lọc)
+    // 2. Expense by Category Group
     const c2 = document.getElementById("finChartExpenseCat");
     if (c2) {
       destroy("finChartExpenseCat");
@@ -89,18 +119,34 @@
           labels: keys.length ? keys : ["Chưa có chi tiêu"],
           datasets: [{
             data: keys.length ? vals : [1],
-            backgroundColor: keys.length ? ["#3b82f6", "#f59e0b", "#8b5cf6", "#f43f5e", "#10b981"] : ["#cbd5e1"]
+            backgroundColor: keys.length ? ["#0F766E", "#1D4ED8", "#B45309", "#DC2626", "#475569"] : [isDark ? "#334155" : "#E2E8F0"],
+            borderColor: isDark ? "#111827" : "#FFFFFF",
+            borderWidth: 2
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom", labels: { color: textColor } } }
+          cutout: "66%",
+          plugins: {
+            ...commonPlugins,
+            legend: {
+              position: "bottom",
+              labels: {
+                color: textColor,
+                boxWidth: 9,
+                boxHeight: 9,
+                usePointStyle: true,
+                pointStyle: "circle",
+                font: { family: fontFamily, size: 11 }
+              }
+            }
+          }
         }
       });
     }
 
-    // 3. Biến động số dư theo tháng
+    // 3. Balance trend
     const c3 = document.getElementById("finChartBalanceTrend");
     if (c3) {
       destroy("finChartBalanceTrend");
@@ -109,27 +155,32 @@
         data: {
           labels: months.length ? months : ["Chưa có dữ liệu"],
           datasets: [{
-            label: "Số dư tích lũy (₫)",
+            label: "Số dư tích lũy",
             data: months.length ? balTrend : [0],
-            borderColor: "#2563eb",
-            backgroundColor: "rgba(37,99,235,0.14)",
+            borderColor: "#0F766E",
+            backgroundColor: isDark ? "rgba(15,118,110,0.18)" : "rgba(15,118,110,0.08)",
+            borderWidth: 2,
             fill: true,
-            tension: 0.3
+            tension: 0.25
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: commonPlugins,
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
-            y: { ticks: { color: textColor, callback: v => Number(v).toLocaleString("vi-VN") }, grid: { color: gridColor } }
+            x: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { display: false }, border: { display: false } },
+            y: {
+              ticks: { color: textColor, font: { family: fontFamily, size: 11 }, callback: v => Number(v).toLocaleString("vi-VN") },
+              grid: { color: gridColor },
+              border: { display: false }
+            }
           }
         }
       });
     }
 
-    // 4. Tiết kiệm & Quỹ vàng theo tháng
+    // 4. Monthly Saving
     const c4 = document.getElementById("finChartMonthlySaving");
     if (c4) {
       destroy("finChartMonthlySaving");
@@ -138,25 +189,30 @@
         data: {
           labels: months.length ? months : ["Chưa có dữ liệu"],
           datasets: [{
-            label: "Tiết kiệm & Quỹ vàng ròng/tháng (₫)",
+            label: "Tiết kiệm & Quỹ vàng",
             data: months.length ? savByM : [0],
-            backgroundColor: "#f59e0b",
-            borderRadius: 5
+            backgroundColor: "#B45309",
+            borderRadius: 5,
+            maxBarThickness: 28
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor } } },
+          plugins: commonPlugins,
           scales: {
-            x: { ticks: { color: textColor }, grid: { color: gridColor } },
-            y: { ticks: { color: textColor, callback: v => Number(v).toLocaleString("vi-VN") }, grid: { color: gridColor } }
+            x: { ticks: { color: textColor, font: { family: fontFamily, size: 11 } }, grid: { display: false }, border: { display: false } },
+            y: {
+              ticks: { color: textColor, font: { family: fontFamily, size: 11 }, callback: v => Number(v).toLocaleString("vi-VN") },
+              grid: { color: gridColor },
+              border: { display: false }
+            }
           }
         }
       });
     }
 
-    // 5. Tỷ lệ phân bổ thu nhập (tháng đang lọc)
+    // 5. Income Allocation
     const c5 = document.getElementById("finChartIncomeAlloc");
     if (c5) {
       destroy("finChartIncomeAlloc");
@@ -167,18 +223,24 @@
       const hasAny = mInc > 0 || mExp > 0 || mSav > 0;
 
       instances["finChartIncomeAlloc"] = new global.Chart(c5, {
-        type: "pie",
+        type: "doughnut",
         data: {
-          labels: hasAny ? ["Chi tiêu", "Nạp quỹ / Tiết kiệm", "Còn lại chưa phân bổ"] : ["Chưa có dữ liệu"],
+          labels: hasAny ? ["Chi tiêu", "Nạp quỹ / Tiết kiệm", "Còn lại"] : ["Chưa có dữ liệu"],
           datasets: [{
             data: hasAny ? [Math.round(mExp), Math.round(mSav), Math.round(remain)] : [1],
-            backgroundColor: hasAny ? ["#f43f5e", "#f59e0b", "#10b981"] : ["#cbd5e1"]
+            backgroundColor: hasAny ? ["#DC2626", "#B45309", "#0F766E"] : [isDark ? "#334155" : "#E2E8F0"],
+            borderColor: isDark ? "#111827" : "#FFFFFF",
+            borderWidth: 2
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom", labels: { color: textColor } } }
+          cutout: "66%",
+          plugins: {
+            ...commonPlugins,
+            legend: { position: "bottom", labels: { color: textColor, boxWidth: 9, usePointStyle: true, font: { family: fontFamily, size: 11 } } }
+          }
         }
       });
     }
