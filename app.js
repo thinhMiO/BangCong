@@ -1791,7 +1791,7 @@ function getLatestSalaryConfigForEmployee(empId = currentEmpId, preferYear = cur
       (typeof d.actual === "number" && d.actual > 0) ||
       (typeof d.actual === "string" && d.actual.trim() !== "" && !isNaN(parseFloat(d.actual)) && parseFloat(d.actual) > 0) ||
       d.shift === "night" ||
-      ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD"].includes(d.shift) ||
+      ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD", "LDAY", "LNIGHT"].includes(d.shift) ||
       d.leave
     ));
   };
@@ -2058,7 +2058,7 @@ async function cleanupOldDataAndSyncLatest(silent = false) {
         (typeof d.actual === "number" && d.actual > 0) ||
         (typeof d.actual === "string" && d.actual.trim() !== "" && !isNaN(parseFloat(d.actual)) && parseFloat(d.actual) > 0) ||
         d.shift === "night" ||
-        ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD"].includes(d.shift) ||
+        ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD", "LDAY", "LNIGHT"].includes(d.shift) ||
         d.leave
       ));
 
@@ -2112,7 +2112,7 @@ function loadConfigStoreToInputs(m) {
     (typeof d.actual === "number" && d.actual > 0) ||
     (typeof d.actual === "string" && d.actual.trim() !== "" && !isNaN(parseFloat(d.actual)) && parseFloat(d.actual) > 0) ||
     d.shift === "night" ||
-    ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD"].includes(d.shift) ||
+    ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD", "LDAY", "LNIGHT"].includes(d.shift) ||
     d.leave
   ));
 
@@ -2165,7 +2165,7 @@ function loadConfigStoreToInputs(m) {
   const totalDays = getDaysInMonth(currentYear, m);
   for (let d = 1; d <= totalDays; d++) {
     const dayData = currentMData[d] || {};
-    if (dayData.shift === "night" || parseVal(dayData.ot130) > 0) nShifts++;
+    if (dayData.shift === "night" || dayData.shift === "LNIGHT" || parseVal(dayData.ot130) > 0) nShifts++;
   }
   const autoNight = nShifts * 30000;
   const autoMeal = nShifts * 25000;
@@ -2440,6 +2440,34 @@ function applyShiftToDay(month, day, shiftType) {
       shift: "day", std: 8, actual: 4,
       ot130: "", ot150: "", ot200: "", ot210: "", ot270: "", ot300: "", ot390: ""
     };
+  } else if (shiftType === "LDAY") {
+    // ĐI LÀM NGÀY LỄ - CA NGÀY:
+    // Vẫn hưởng 8h lương ngày Lễ (100%, tính đủ ngày công) + toàn bộ giờ làm tính OT Lễ 300%
+    monthlyStore[month][day] = {
+      shift: "LDAY",
+      std: 8,
+      actual: "L",
+      ot130: "", ot150: "", ot200: "", ot210: "", ot270: "",
+      ot300: 11,
+      ot390: ""
+    };
+    if (existingNotes && Object.keys(existingNotes).length > 0) {
+      monthlyStore[month][day].notes = existingNotes;
+    }
+  } else if (shiftType === "LNIGHT") {
+    // ĐI LÀM NGÀY LỄ - CA ĐÊM:
+    // Vẫn hưởng 8h lương ngày Lễ (100%, tính đủ ngày công) + giờ ngày OT Lễ 300% + giờ đêm OT Lễ đêm 390%
+    monthlyStore[month][day] = {
+      shift: "LNIGHT",
+      std: 8,
+      actual: "L",
+      ot130: "", ot150: "", ot200: "", ot210: "", ot270: "",
+      ot300: 4,
+      ot390: 7.75
+    };
+    if (existingNotes && Object.keys(existingNotes).length > 0) {
+      monthlyStore[month][day].notes = existingNotes;
+    }
   } else if (["P", "L", "NB", "N"].includes(shiftType)) {
     // Nghỉ phép năm (P), Nghỉ lễ (L), Nghỉ bù (NB), Nhỡ việc (N): 8h hưởng 100% lương
     monthlyStore[month][day] = {
@@ -2902,11 +2930,14 @@ function renderUnifiedTable() {
     const leaveCode = parsedAct.code || parsedStd.code || (LEAVE_CODES.includes(shiftUpper) ? shiftUpper : null);
 
     const shift = rData.shift || (parseVal(rData.ot130) > 0 ? "night" : (leaveCode ? leaveCode : (parseVal(rData.actual) > 0 ? "day" : (isSunday ? "off" : ""))));
-    if (shift === "night" || parseVal(rData.ot130) > 0) countNightShifts++;
+    if (shift === "night" || shift === "LNIGHT" || parseVal(rData.ot130) > 0) countNightShifts++;
+    const isHolidayWork = (shiftUpper === "LDAY" || shiftUpper === "LNIGHT");
 
     const rawAct = (rData.actual !== undefined && rData.actual !== null) ? rData.actual.toString().trim().toUpperCase() : "";
     const leaveBadgeClass = leaveCode ? getLeaveBadgeClass(leaveCode, rawAct) : "";
-    const leaveTitle = leaveCode ? getLeaveTitle(leaveCode, rawAct) : "Nhập số giờ hoặc mã nghỉ (P, L, NB, N, KL, TD, 4P, 0.5P, 4KL, 0.5KL, 4TD...)";
+    const leaveTitle = isHolidayWork
+      ? "Đi làm ngày Lễ: vẫn hưởng 8h lương Lễ (100%, đủ ngày công) + giờ làm tính OT Lễ 300% / Lễ đêm 390%"
+      : (leaveCode ? getLeaveTitle(leaveCode, rawAct) : "Nhập số giờ hoặc mã nghỉ (P, L, NB, N, KL, TD, 4P, 0.5P, 4KL, 0.5KL, 4TD...)");
     const isSpecialLeave = LEAVE_CODES.includes(shiftUpper) || LEAVE_CODES.includes(rawAct) || rawAct === "4";
 
     const tr = document.createElement("tr");
@@ -2914,9 +2945,12 @@ function renderUnifiedTable() {
       ? "bg-today-highlight"
       : (isSunday ? "bg-green-highlight" : "bg-white hover:bg-[#F8FAFC]");
     tr.className = `border-b border-[#E2E8F0] text-center transition-colors ${rowHighlightClass}`;
-    const todayBadgeHtml = isToday
-      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-100 text-[#854D0E] border border-amber-300/80 text-[10px] rounded-full font-semibold align-middle no-print">Hôm nay</span>`
+    const holidayWorkBadgeHtml = isHolidayWork
+      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-rose-50 text-[#DC2626] border border-rose-200 text-[10px] rounded-full font-semibold align-middle no-print" title="Đi làm ngày Lễ">Lễ</span>`
       : "";
+    const todayBadgeHtml = (isToday
+      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-100 text-[#854D0E] border border-amber-300/80 text-[10px] rounded-full font-semibold align-middle no-print">Hôm nay</span>`
+      : "") + holidayWorkBadgeHtml;
 
     tr.innerHTML = `
       <td class="border-r border-[#E2E8F0] py-1.5 px-2 font-medium whitespace-nowrap text-left sticky-col-left text-[#0F172A]">${dayName}${todayBadgeHtml}</td>
@@ -2926,10 +2960,14 @@ function renderUnifiedTable() {
           <button type="button" onclick="setDayShift(${day}, 'night')" class="shift-btn ${shift === 'night' ? 'shift-night-active' : ''}" title="Ca Đêm (2h + 6h đêm + OT)"><i class="fa-regular fa-moon"></i></button>
           <button type="button" onclick="setDayShift(${day}, 'off')" class="shift-btn ${shift === 'off' ? 'shift-off-active' : ''}" title="Nghỉ thường (Xóa giờ)"><i class="fa-solid fa-minus text-[9px]"></i></button>
           <select onchange="setDayShift(${day}, this.value)" class="h-6 text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded px-1 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
-            <option value="" disabled ${!isSpecialLeave ? 'selected' : ''}>Nghỉ/Phép</option>
+            <option value="" disabled ${!isSpecialLeave && !isHolidayWork ? 'selected' : ''}>Nghỉ/Phép</option>
+            <optgroup label="Ngày Lễ">
+              <option value="L" ${!isHolidayWork && (shiftUpper === 'L' || rawAct === 'L') ? 'selected' : ''}>L - Nghỉ lễ (hưởng 100%)</option>
+              <option value="LDAY" ${shiftUpper === 'LDAY' ? 'selected' : ''}>Lễ đi làm - Ca ngày (300%)</option>
+              <option value="LNIGHT" ${shiftUpper === 'LNIGHT' ? 'selected' : ''}>Lễ đi làm - Ca đêm (300% + 390%)</option>
+            </optgroup>
             <optgroup label="Cả ngày (8h)">
               <option value="P" ${shiftUpper === 'P' || rawAct === 'P' ? 'selected' : ''}>P - Phép năm (8h)</option>
-              <option value="L" ${shiftUpper === 'L' || rawAct === 'L' ? 'selected' : ''}>L - Nghỉ lễ (8h)</option>
               <option value="NB" ${shiftUpper === 'NB' || rawAct === 'NB' ? 'selected' : ''}>NB - Nghỉ bù (8h)</option>
               <option value="N" ${shiftUpper === 'N' || rawAct === 'N' ? 'selected' : ''}>N - Nhỡ việc (8h)</option>
               <option value="KL" ${shiftUpper === 'KL' || rawAct === 'KL' ? 'selected' : ''}>KL - Không lương (0h)</option>
@@ -3456,7 +3494,7 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
       totalDeductions: 0,
       netSalary: 0,
       workedDays: 0,
-      countP: 0, countL: 0, countNB: 0, countN: 0, countKL: 0, countTD: 0,
+      countP: 0, countL: 0, countNB: 0, countN: 0, countKL: 0, countTD: 0, countLWork: 0,
       isFullAttendance: false
     };
   }
@@ -3465,13 +3503,17 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
   let nightShifts = 0;
   let workedDays = 0;
   let countP = 0, countL = 0, countNB = 0, countN = 0, countKL = 0, countTD = 0;
+  let countLWork = 0;
 
   for (let day = 1; day <= totalDays; day++) {
     const d = mData[day] || {};
     const parsedAct = parseLeaveAndHours(d.actual);
     const parsedStd = parseLeaveAndHours(d.std);
     const shiftUpper = (d.shift || "").toString().trim().toUpperCase();
-    const parsedShift = parseLeaveAndHours(shiftUpper);
+    const isHolidayWorkDay = (shiftUpper === "LDAY" || shiftUpper === "LNIGHT");
+    const parsedShift = isHolidayWorkDay
+      ? { code: null, hours: 0, workedHours: 0, leaveHours: 0, dayFraction: 0 }
+      : parseLeaveAndHours(shiftUpper);
 
     // Xác định mã nghỉ và số giờ tính
     let actHours = parsedAct.hours;
@@ -3487,7 +3529,8 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     const isHalfDay = parsedAct.isHalf || parsedAct.isCombo || parsedShift.isHalf || parsedShift.isCombo;
     const leaveWeight = isHalfDay ? 0.5 : 1;
 
-    if (leaveCode === "P") countP += leaveWeight;
+    if (isHolidayWorkDay) countLWork += 1;
+    else if (leaveCode === "P") countP += leaveWeight;
     else if (leaveCode === "L") countL += leaveWeight;
     else if (leaveCode === "NB") countNB += leaveWeight;
     else if (leaveCode === "N") countN += leaveWeight;
@@ -3506,7 +3549,7 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     tot300 += parseVal(d.ot300);
     tot390 += parseVal(d.ot390);
 
-    if (d.shift === "night" || ot130 > 0) nightShifts++;
+    if (d.shift === "night" || d.shift === "LNIGHT" || ot130 > 0) nightShifts++;
 
     // TÍNH NGÀY CÔNG (workedDays):
     // - Cộng theo dayFraction (VD: cả ngày = 1, nửa ngày = 0.5)
@@ -3651,7 +3694,7 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     baseSalary, posAllowance, senAllowance, kpiCoeff,
     stdDays, stdHours, exactHourlyRate, hourlyRate, insSalary, nightShifts,
     workedDays, totalBaseWorkedHours, isFullAttendance, bonusAtt,
-    countP, countL, countNB, countN, countKL, countTD,
+    countP, countL, countNB, countN, countKL, countTD, countLWork,
     totStd, totActual, tot130, tot150, tot200, tot210, tot270, tot300, tot390,
     amountDay,
     rate130, rate150, rate200, rate210, rate270, rate300, rate390,
@@ -3802,6 +3845,7 @@ function recalculateMonth(nightShiftsCount) {
     const leaveNotes = [];
     if (calc.countP > 0) leaveNotes.push(`${formatLeaveNum(calc.countP)}P`);
     if (calc.countL > 0) leaveNotes.push(`${formatLeaveNum(calc.countL)}L`);
+    if (calc.countLWork > 0) leaveNotes.push(`${formatLeaveNum(calc.countLWork)} Lễ đi làm`);
     if (calc.countNB > 0) leaveNotes.push(`${formatLeaveNum(calc.countNB)}NB`);
     if (calc.countN > 0) leaveNotes.push(`${formatLeaveNum(calc.countN)}N`);
     if (leaveNotes.length > 0) note += ` (${leaveNotes.join(", ")})`;
@@ -3821,7 +3865,8 @@ function recalculateMonth(nightShiftsCount) {
   if (leaveStatsEl) {
     const parts = [];
     if (calc.countP > 0) parts.push(`${formatLeaveNum(calc.countP)} Phép (P)`);
-    if (calc.countL > 0) parts.push(`${formatLeaveNum(calc.countL)} Lễ (L)`);
+    if (calc.countL > 0) parts.push(`${formatLeaveNum(calc.countL)} Nghỉ Lễ (L)`);
+    if (calc.countLWork > 0) parts.push(`${formatLeaveNum(calc.countLWork)} Đi làm Lễ (300%)`);
     if (calc.countNB > 0) parts.push(`${formatLeaveNum(calc.countNB)} Nghỉ bù (NB)`);
     if (calc.countN > 0) parts.push(`${formatLeaveNum(calc.countN)} Nhỡ việc (N)`);
     if (calc.countKL > 0) parts.push(`${formatLeaveNum(calc.countKL)} Không lương (KL)`);
@@ -4160,7 +4205,7 @@ window.switchYear = async function(newYear, targetMonth = null) {
     (typeof d.actual === "number" && d.actual > 0) ||
     (typeof d.actual === "string" && d.actual.trim() !== "" && !isNaN(parseFloat(d.actual)) && parseFloat(d.actual) > 0) ||
     d.shift === "night" ||
-    ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD"].includes(d.shift) ||
+    ["P", "L", "NB", "N", "KL", "TD", "0.5KL", "0.5TD", "4TD", "LDAY", "LNIGHT"].includes(d.shift) ||
     d.leave
   ));
   if (!m1Worked && latestSalaryCfg && latestSalaryCfg.baseSalary > 0) {
