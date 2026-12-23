@@ -27,6 +27,10 @@
   </script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Force class-based dark mode so OS dark mode never clashes with module Light themes
+    tailwind.config = { darkMode: "class" };
+  </script>
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- SheetJS (xlsx) for direct Excel export -->
@@ -121,8 +125,8 @@
       outline: none;
       border: 1px solid transparent;
       border-radius: 4px;
-      padding: 4px 4px;
-      font-size: 0.8rem;
+      padding: 4px 1px;
+      font-size: 0.78rem;
       font-variant-numeric: tabular-nums;
       transition: background-color 0.12s ease, border-color 0.12s ease;
     }
@@ -181,20 +185,31 @@
       -moz-appearance: textfield;
     }
 
-    /* Compact square shift buttons */
+    /* Compact square shift buttons (larger tap target on mobile) */
     .shift-btn {
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 11px;
-      border-radius: 5px;
+      border-radius: 6px;
       border: 1px solid #E2E8F0;
       background-color: #FFFFFF;
       color: #64748B;
       transition: all 0.12s ease;
       cursor: pointer;
+    }
+    @media (max-width: 767px) {
+      .shift-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 12px;
+      }
+    }
+    button:focus-visible, select:focus-visible {
+      outline: 2px solid #1D4ED8;
+      outline-offset: 1px;
     }
 
     .shift-btn:hover {
@@ -247,8 +262,8 @@
       position: absolute;
       top: 0;
       right: 0;
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       padding: 0;
       border: 0;
       background: transparent;
@@ -262,8 +277,8 @@
       right: 0;
       width: 0;
       height: 0;
-      border-top: 7px solid #1E293B;
-      border-left: 7px solid transparent;
+      border-top: 8px solid #1E293B;
+      border-left: 8px solid transparent;
       transition: border-top-color 0.12s ease;
     }
     .ot-note-corner:hover::after {
@@ -480,22 +495,22 @@
     </div>
 
     <!-- MOBILE HORIZONTAL NAVIGATION TABS (compact so all 4 fit cleanly on 390px) -->
-    <div id="mobileNavMirror" class="md:hidden flex items-center justify-between gap-0.5 px-2 pb-0 border-t border-[#F1F5F9] overflow-x-auto scrollbar-none">
+    <div id="mobileNavMirror" class="md:hidden flex items-center justify-between gap-0.5 px-1.5 pb-0 border-t border-[#F1F5F9] overflow-x-auto scrollbar-none">
       <button type="button" data-mirror-tab="tabBtnUnified"
-        class="py-2.5 px-2 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1 nav-tab-active-blue">
-        <i class="fa-regular fa-calendar-check text-[11px]"></i> Chấm công
+        class="min-h-[42px] py-2 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1 nav-tab-active-blue">
+        <i class="fa-regular fa-calendar-check text-[10px]"></i> Chấm công
       </button>
       <button type="button" data-mirror-tab="tabBtnYearSummary"
-        class="py-2.5 px-2 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
-        <i class="fa-solid fa-chart-column text-[11px]"></i> Thống kê
+        class="min-h-[42px] py-2 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
+        <i class="fa-solid fa-chart-column text-[10px]"></i> Thống kê
       </button>
       <button type="button" data-mirror-tab="tabBtnGold"
-        class="hidden py-2.5 px-2 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
-        <i class="fa-solid fa-coins text-[11px]"></i> Mua vàng
+        class="hidden min-h-[42px] py-2 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
+        <i class="fa-solid fa-coins text-[10px]"></i> Mua vàng
       </button>
       <button type="button" data-mirror-tab="tabBtnFinance"
-        class="hidden py-2.5 px-2 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
-        <i class="fa-solid fa-wallet text-[11px]"></i> Thu chi
+        class="hidden min-h-[42px] py-2 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-[#64748B] whitespace-nowrap inline-flex items-center gap-1">
+        <i class="fa-solid fa-wallet text-[10px]"></i> Thu chi
       </button>
     </div>
   </header>
@@ -747,6 +762,30 @@
                 Có ghi chú OT
               </span>
             </div>
+            <!-- OT SUMMARY STRIP (RESPONSIVE MOBILE & DESKTOP, NO HOVER NEEDED) -->
+            <div id="otToTodayBox" class="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <div class="min-w-[110px]">
+                    <div id="otToTodayLabel" class="text-[10px] sm:text-[11px] font-medium text-[#64748B] flex items-center gap-1">
+                      <i class="fa-regular fa-clock text-[#1D4ED8] text-[10px]"></i>
+                      <span>OT đến hôm nay</span>
+                    </div>
+                    <div id="otToTodayValue" class="text-base sm:text-lg font-bold text-[#1D4ED8] num-font leading-tight mt-0.5">0 h</div>
+                  </div>
+                  <div id="otToTodayFullItem" class="hidden border-l border-[#E2E8F0] pl-4 min-w-[78px]">
+                    <div id="otToTodayFullLabel" class="text-[10px] sm:text-[11px] font-medium text-[#64748B]">Cả tháng</div>
+                    <div id="otToTodayFullValue" class="text-sm sm:text-[15px] font-semibold text-[#0F172A] num-font leading-tight mt-0.5">0 h</div>
+                  </div>
+                  <div id="otToToday130Item" class="hidden border-l border-[#E2E8F0] pl-4 min-w-[84px]">
+                    <div class="text-[10px] sm:text-[11px] font-medium text-[#64748B]">Ca đêm 130%</div>
+                    <div id="otToToday130Value" class="text-sm sm:text-[15px] font-semibold text-indigo-700 num-font leading-tight mt-0.5">0 h</div>
+                  </div>
+                </div>
+                <span id="otToTodaySub" class="hidden text-[10px] sm:text-[11px] text-[#64748B] num-font"></span>
+              </div>
+              <div id="otToTodayBreakdown" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>
+            </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs border-collapse min-w-[740px] md:min-w-full" id="tableAttendanceUnified">
                 <thead>
@@ -951,8 +990,8 @@
                 <!-- Part 1: Employee info & standard params -->
                 <thead>
                   <tr class="bg-[#F8FAFC] text-[#64748B] font-semibold border-b border-[#CBD5E1] text-[11px] text-left">
-                    <th class="border-r border-[#E2E8F0] py-2 px-2.5 w-[35%]">Thông tin</th>
-                    <th class="border-r border-[#E2E8F0] py-2 px-2.5 w-[27%]">Giá trị</th>
+                    <th class="border-r border-[#E2E8F0] py-2 px-2.5 w-[29%]">Thông tin</th>
+                    <th class="border-r border-[#E2E8F0] py-2 px-2.5 w-[33%]">Giá trị</th>
                     <th class="border-r border-[#E2E8F0] py-2 px-2.5 w-[19%]">Chuẩn</th>
                     <th class="py-2 px-2.5 w-[19%] text-right">Đơn vị / VNĐ</th>
                   </tr>
@@ -1769,8 +1808,8 @@
           </div>
         </section>
 
-        <div class="flex items-center justify-end pt-1">
-          <button type="button" id="btnCloseBackupFooter" class="px-3.5 py-2 rounded-lg border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC] font-medium transition">Đóng</button>
+        <div class="sticky bottom-0 flex items-center justify-end pt-2 border-t border-[#F1F5F9] bg-white">
+          <button type="button" id="btnCloseBackupFooter" class="px-4 py-2 rounded-lg border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC] font-medium transition">Đóng</button>
         </div>
       </div>
     </div>
@@ -2018,12 +2057,12 @@
   <script src="gold/gold-utils.js?v=20261218_ui_pro"></script>
   <script src="gold/gold-store.js?v=20261218_ui_pro"></script>
   <script src="gold/gold-charts.js?v=20261218_ui_pro"></script>
-  <script src="gold/gold-app.js?v=20261218_ui_pro"></script>
+  <script src="gold/gold-app.js?v=20261223_ui_v2"></script>
   <script src="finance/finance-utils.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
-  <script src="finance/finance-app.js?v=20261219_fin_stepper"></script>
-  <script src="app.js?v=20261223_role_backup"></script>
+  <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
+  <script src="app.js?v=20261223_ui_v2"></script>
 </body>
 
 </html>

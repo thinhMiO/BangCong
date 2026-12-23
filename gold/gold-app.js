@@ -193,7 +193,7 @@
       : "bg-white border-[#CBD5E1] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#B45309] outline-none";
 
     root.innerHTML = `
-      <div class="rounded-xl border ${themeShell} overflow-hidden pb-16 lg:pb-0 transition-colors">
+      <div class="${isDark ? "dark" : ""} rounded-xl border ${themeShell} overflow-hidden pb-16 lg:pb-0 transition-colors">
         <!-- PRIVATE WEALTH HEADER -->
         <div class="px-5 py-4 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -664,11 +664,11 @@
                     <td class="p-2.5">${U().escapeHtml(tx.storeName || "---")}</td>
                     <td class="p-2.5 text-right font-bold ${plCls}">${pl.hasPrice ? `${U().formatSignedVND(pl.pl)}<div class="text-[10px]">${U().formatPercent(pl.pct)}</div>` : "Chưa có giá"}</td>
                     <td class="p-2.5 text-center whitespace-nowrap space-x-1">
-                      <button type="button" data-tx-action="view" data-tx-id="${tx.id}" class="px-1.5 py-1 rounded bg-slate-200 dark:bg-slate-700 hover:opacity-80" title="Xem"><i class="fa-solid fa-eye"></i></button>
-                      <button type="button" data-tx-action="edit" data-tx-id="${tx.id}" class="px-1.5 py-1 rounded bg-blue-100 text-blue-700 hover:opacity-80" title="Sửa"><i class="fa-solid fa-pen"></i></button>
-                      <button type="button" data-tx-action="duplicate" data-tx-id="${tx.id}" class="px-1.5 py-1 rounded bg-amber-100 text-amber-700 hover:opacity-80" title="Nhân bản"><i class="fa-solid fa-copy"></i></button>
-                      <button type="button" data-tx-action="invoices" data-tx-id="${tx.id}" class="px-1.5 py-1 rounded bg-emerald-100 text-emerald-700 hover:opacity-80" title="Xem hóa đơn (${invCount})"><i class="fa-solid fa-file-invoice"></i>${invCount ? ` ${invCount}` : ""}</button>
-                      <button type="button" data-tx-action="delete" data-tx-id="${tx.id}" class="px-1.5 py-1 rounded bg-rose-100 text-rose-700 hover:opacity-80" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+                      <button type="button" data-tx-action="view" data-tx-id="${tx.id}" class="min-w-[28px] min-h-[28px] px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[#475569] dark:text-slate-300 transition" title="Xem"><i class="fa-regular fa-eye text-[11px]"></i></button>
+                      <button type="button" data-tx-action="edit" data-tx-id="${tx.id}" class="min-w-[28px] min-h-[28px] px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#475569] dark:text-slate-300 transition" title="Sửa"><i class="fa-regular fa-pen-to-square text-[11px]"></i></button>
+                      <button type="button" data-tx-action="duplicate" data-tx-id="${tx.id}" class="min-w-[28px] min-h-[28px] px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-[#B45309] hover:text-[#B45309] text-[#475569] dark:text-slate-300 transition" title="Nhân bản"><i class="fa-regular fa-copy text-[11px]"></i></button>
+                      <button type="button" data-tx-action="invoices" data-tx-id="${tx.id}" class="min-w-[28px] min-h-[28px] px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-[#059669] hover:text-[#059669] text-[#475569] dark:text-slate-300 transition" title="Xem hóa đơn (${invCount})"><i class="fa-regular fa-file-lines text-[11px]"></i>${invCount ? ` ${invCount}` : ""}</button>
+                      <button type="button" data-tx-action="delete" data-tx-id="${tx.id}" class="min-w-[28px] min-h-[28px] px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-[#DC2626] hover:bg-red-50 hover:text-[#DC2626] text-[#64748B] dark:text-slate-400 transition" title="Xóa"><i class="fa-regular fa-trash-can text-[11px]"></i></button>
                     </td>
                   </tr>
                 `;
@@ -695,12 +695,12 @@
                   <span>Tổng trả: <b>${U().formatVND(tx.totalPaid)}</b></span>
                   <span class="font-bold ${plCls}">${pl.hasPrice ? U().formatSignedVND(pl.pl) : "Chưa có giá"}</span>
                 </div>
-                <div class="flex justify-end gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-700">
-                  <button type="button" data-tx-action="view" data-tx-id="${tx.id}" class="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-700 font-semibold">Xem</button>
-                  <button type="button" data-tx-action="edit" data-tx-id="${tx.id}" class="px-2.5 py-1 rounded bg-blue-100 text-blue-700 font-semibold">Sửa</button>
-                  <button type="button" data-tx-action="duplicate" data-tx-id="${tx.id}" class="px-2.5 py-1 rounded bg-amber-100 text-amber-700 font-semibold">Nhân bản</button>
-                  <button type="button" data-tx-action="invoices" data-tx-id="${tx.id}" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-700 font-semibold">Hóa đơn</button>
-                  <button type="button" data-tx-action="delete" data-tx-id="${tx.id}" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 font-semibold">Xóa</button>
+                <div class="flex flex-wrap justify-end gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                  <button type="button" data-tx-action="view" data-tx-id="${tx.id}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 font-medium">Xem</button>
+                  <button type="button" data-tx-action="edit" data-tx-id="${tx.id}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 text-[#1D4ED8] dark:text-blue-400 font-medium">Sửa</button>
+                  <button type="button" data-tx-action="duplicate" data-tx-id="${tx.id}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 text-[#B45309] dark:text-amber-400 font-medium">Nhân bản</button>
+                  <button type="button" data-tx-action="invoices" data-tx-id="${tx.id}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 text-[#059669] dark:text-emerald-400 font-medium">Hóa đơn</button>
+                  <button type="button" data-tx-action="delete" data-tx-id="${tx.id}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-[#DC2626] dark:text-rose-400 font-medium">Xóa</button>
                 </div>
               </div>
             `;
@@ -867,8 +867,8 @@
                   </div>
                   <button type="button" data-goal-del="${g.id}" class="text-rose-600 hover:underline font-semibold">Xóa</button>
                 </div>
-                <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div>
+                <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div class="h-full bg-[#B45309] rounded-full" style="width:${pct}%"></div>
                 </div>
                 <div class="grid grid-cols-3 gap-2 pt-1">
                   <div><span class="${mutedCls} block">Đã có</span><b>${U().formatChi(portfolio.grandTotalChi)} chỉ</b></div>
@@ -911,7 +911,7 @@
             <input type="number" id="savTerm" min="0" value="1" placeholder="Kỳ hạn (tháng)" class="px-3 py-2 rounded-lg border ${inputCls}">
             <input type="date" id="savMaturity" class="px-3 py-2 rounded-lg border ${inputCls}" title="Ngày đáo hạn">
             <input type="number" id="savInterest" min="0" value="0" placeholder="Tiền lãi (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
-            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">+ Thêm khoản tiết kiệm</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white font-semibold transition">+ Thêm khoản tiết kiệm</button>
           </form>
         </div>
 
@@ -1022,9 +1022,9 @@
             ` : ""}
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-gold-action="export-excel" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Xuất Excel</button>
-            <button type="button" data-gold-action="export-csv" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">Xuất CSV</button>
-            <button type="button" data-gold-action="export-pdf" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold">In / PDF</button>
+            <button type="button" data-gold-action="export-excel" class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-medium inline-flex items-center gap-1.5 transition"><i class="fa-regular fa-file-excel text-[#059669]"></i>Xuất Excel</button>
+            <button type="button" data-gold-action="export-csv" class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-500/5 text-xs font-medium inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-file-csv text-[#1D4ED8]"></i>Xuất CSV</button>
+            <button type="button" data-gold-action="export-pdf" class="px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-print text-[11px]"></i>In / PDF</button>
           </div>
         </div>
 

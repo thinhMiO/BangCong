@@ -3033,8 +3033,8 @@ function renderUnifiedTable() {
           <button type="button" onclick="setDayShift(${day}, 'day')" class="shift-btn ${shift === 'day' ? 'shift-day-active' : ''}" title="Ca Ngày (8h + 3h OT)"><i class="fa-regular fa-sun"></i></button>
           <button type="button" onclick="setDayShift(${day}, 'night')" class="shift-btn ${shift === 'night' ? 'shift-night-active' : ''}" title="Ca Đêm (2h + 6h đêm + OT)"><i class="fa-regular fa-moon"></i></button>
           <button type="button" onclick="setDayShift(${day}, 'off')" class="shift-btn ${shift === 'off' ? 'shift-off-active' : ''}" title="Nghỉ thường (Xóa giờ)"><i class="fa-solid fa-minus text-[9px]"></i></button>
-          <select onchange="setDayShift(${day}, this.value)" class="h-6 text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded px-1 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
-            <option value="" disabled ${!isSpecialLeave && !isHolidayWork ? 'selected' : ''}>Nghỉ/Phép</option>
+          <select onchange="setDayShift(${day}, this.value)" class="h-[26px] md:h-[26px] min-h-[26px] max-w-[116px] text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-md px-1.5 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
+            <option value="" disabled ${!isSpecialLeave && !isHolidayWork ? 'selected' : ''}>${shift === 'day' ? 'Ca ngày' : (shift === 'night' ? 'Ca đêm' : 'Nghỉ/Phép')}</option>
             <optgroup label="Ngày Lễ">
               <option value="L" ${!isHolidayWork && !isHolidayReplaced && (shiftUpper === 'L' || rawAct === 'L') ? 'selected' : ''}>L - Nghỉ lễ (hưởng 100%)</option>
               <option value="LDAY" ${shiftUpper === 'LDAY' ? 'selected' : ''}>Lễ đi làm - Ca ngày (300%, ko 100%)</option>
@@ -3640,12 +3640,18 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     if (d.shift === "night" || d.shift === "LNIGHT" || ot130 > 0) nightShifts++;
 
     // TÍNH NGÀY CÔNG (workedDays):
-    // - Cộng theo dayFraction (VD: cả ngày = 1, nửa ngày = 0.5, đi làm Lễ = 1)
-    // - Hoặc có ca đêm 130%
-    if (dayFraction > 0) {
-      workedDays += dayFraction;
-    } else if (ot130 > 0) {
+    // - Đi làm Lễ (LDAY/LNIGHT, hoặc L có OT 300%/390%): luôn đủ 1 ngày công
+    // - Nghỉ Lễ / Phép có lương (L, P, NB, N): đủ 1 ngày công (nửa ngày = 0.5)
+    // - Ca đêm (actual 2h + ot130 6h = 8h): phải cộng đủ cả actual lẫn ot130 (trước đây chỉ tính 2/8 = 0.25!)
+    if (isHolidayWorkDay) {
       workedDays += 1;
+    } else if (ot130 > 0) {
+      const baseHoursThisDay = actHours + ot130;
+      workedDays += (dayFraction > 0)
+        ? Math.max(dayFraction, Math.min(1, baseHoursThisDay / 8))
+        : (baseHoursThisDay >= 8 ? 1 : Math.max(0, Math.min(1, baseHoursThisDay / 8)) || 1);
+    } else if (dayFraction > 0) {
+      workedDays += dayFraction;
     }
   }
 
@@ -3713,9 +3719,10 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
   const totalAllowance = gas + house + child + safety + nightSubsidy + mealNight + period + other;
 
   // 6. IV. CÁC KHOẢN THƯỞNG
-  // Đi làm đủ công hoặc nghỉ có lương (P, L, NB, N) được tính đủ chuyên cần.
+  // Đi làm đủ công, nghỉ có lương (P, L, NB, N), HOẶC đi làm Lễ (300%/390% dù không nhận 100%) đều tính đủ chuyên cần.
   // Riêng nghỉ tự do (TD - 旷工) mất 100% tiền thưởng chuyên cần.
-  const isFullAttendance = (countTD === 0) && ((workedDays >= stdDays) || (totalBaseWorkedHours >= stdHours));
+  const attendanceHoursForBonus = totalBaseWorkedHours + (countLWork * 8);
+  const isFullAttendance = (countTD === 0) && ((workedDays >= stdDays) || (attendanceHoursForBonus >= stdHours));
   const baseBonusAtt = (cfg.bonusAttendance !== undefined && cfg.bonusAttendance !== null) ? cfg.bonusAttendance : 600000;
   let bonusAtt = 0;
   if (countTD > 0) {
@@ -3796,9 +3803,187 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
   };
 }
 
+// Tính tổng số giờ tăng ca (150%–390%) và ca đêm (130%) tính đến ngày hiện tại
+function calculateOtToToday(mData, targetYear, targetMonth, refDate = new Date()) {
+  const safeData = (mData && typeof mData === "object") ? mData : {};
+  const totalDays = getDaysInMonth(targetYear, targetMonth);
+  const todayY = refDate.getFullYear();
+  const todayM = refDate.getMonth() + 1;
+  const todayD = refDate.getDate();
+
+  let status = "past"; // 'past' | 'current' | 'future'
+  let cutoffDay = totalDays;
+  if (targetYear > todayY || (targetYear === todayY && targetMonth > todayM)) {
+    status = "future";
+    cutoffDay = 0;
+  } else if (targetYear === todayY && targetMonth === todayM) {
+    status = "current";
+    cutoffDay = Math.min(todayD, totalDays);
+  }
+
+  const buckets = { ot130: 0, ot150: 0, ot200: 0, ot210: 0, ot270: 0, ot300: 0, ot390: 0 };
+  let otExtraToToday = 0;
+  let ot130ToToday = 0;
+  let otExtraFullMonth = 0;
+  let ot130FullMonth = 0;
+
+  for (let day = 1; day <= totalDays; day++) {
+    const d = safeData[day] || {};
+    const v130 = parseVal(d.ot130);
+    const v150 = parseVal(d.ot150);
+    const v200 = parseVal(d.ot200);
+    const v210 = parseVal(d.ot210);
+    const v270 = parseVal(d.ot270);
+    const v300 = parseVal(d.ot300);
+    const v390 = parseVal(d.ot390);
+    const dayExtra = v150 + v200 + v210 + v270 + v300 + v390;
+
+    otExtraFullMonth += dayExtra;
+    ot130FullMonth += v130;
+
+    if (day <= cutoffDay) {
+      otExtraToToday += dayExtra;
+      ot130ToToday += v130;
+      buckets.ot130 += v130;
+      buckets.ot150 += v150;
+      buckets.ot200 += v200;
+      buckets.ot210 += v210;
+      buckets.ot270 += v270;
+      buckets.ot300 += v300;
+      buckets.ot390 += v390;
+    }
+  }
+
+  const round2 = (n) => Math.round(n * 100) / 100;
+  Object.keys(buckets).forEach(k => { buckets[k] = round2(buckets[k]); });
+
+  return {
+    status,
+    cutoffDay,
+    todayD,
+    todayM,
+    todayY,
+    otExtraToToday: round2(otExtraToToday),
+    ot130ToToday: round2(ot130ToToday),
+    otExtraFullMonth: round2(otExtraFullMonth),
+    ot130FullMonth: round2(ot130FullMonth),
+    buckets
+  };
+}
+
+function updateOtToTodayUI(targetYear = currentYear, targetMonth = currentMonth) {
+  const box = document.getElementById("otToTodayBox");
+  const labelEl = document.getElementById("otToTodayLabel");
+  const valEl = document.getElementById("otToTodayValue");
+  const subEl = document.getElementById("otToTodaySub");
+  const fullItem = document.getElementById("otToTodayFullItem");
+  const fullLabel = document.getElementById("otToTodayFullLabel");
+  const fullVal = document.getElementById("otToTodayFullValue");
+  const n130Item = document.getElementById("otToToday130Item");
+  const n130Val = document.getElementById("otToToday130Value");
+  const breakdownEl = document.getElementById("otToTodayBreakdown");
+  if (!box || !labelEl || !valEl || !subEl) return;
+
+  const mData = (targetYear === currentYear)
+    ? (monthlyStore[targetMonth] || {})
+    : (getMonthDataForYear(targetYear, targetMonth) || {});
+  const info = calculateOtToToday(mData, targetYear, targetMonth, new Date());
+
+  const setLabelText = (text) => {
+    labelEl.innerHTML = `<i class="fa-regular fa-clock text-[#1D4ED8] text-[10px]"></i><span>${text}</span>`;
+  };
+
+  let showFull = false;
+  let fullTitle = "Cả tháng";
+  let night130Hours = 0;
+  let subHint = "";
+
+  if (info.status === "current") {
+    setLabelText(`OT đến hôm nay (${info.todayD}/${info.todayM})`);
+    valEl.textContent = `${formatHours(info.otExtraToToday)} h`;
+    night130Hours = info.ot130ToToday;
+    if (info.otExtraFullMonth > info.otExtraToToday) {
+      showFull = true;
+      fullTitle = `Cả tháng ${targetMonth}`;
+    }
+    subHint = `Tính ngày 1–${info.cutoffDay}/${targetMonth}`;
+  } else if (info.status === "past") {
+    setLabelText(`Tổng OT T${targetMonth}/${targetYear}`);
+    valEl.textContent = `${formatHours(info.otExtraFullMonth)} h`;
+    night130Hours = info.ot130FullMonth;
+    subHint = `Trọn tháng (${info.cutoffDay} ngày)`;
+  } else {
+    setLabelText(`OT đến hôm nay`);
+    valEl.textContent = `0 h`;
+    if (info.otExtraFullMonth > 0) {
+      showFull = true;
+      fullTitle = `Dự kiến T${targetMonth}`;
+      subHint = "Tháng chưa đến";
+    } else {
+      subHint = "Tháng chưa đến";
+    }
+  }
+
+  if (fullItem && fullLabel && fullVal) {
+    if (showFull) {
+      fullLabel.textContent = fullTitle;
+      fullVal.textContent = `${formatHours(info.otExtraFullMonth)} h`;
+      fullItem.classList.remove("hidden");
+    } else {
+      fullItem.classList.add("hidden");
+    }
+  }
+
+  if (n130Item && n130Val) {
+    if (night130Hours > 0) {
+      n130Val.textContent = `${formatHours(night130Hours)} h`;
+      n130Item.classList.remove("hidden");
+    } else {
+      n130Item.classList.add("hidden");
+    }
+  }
+
+  if (subHint) {
+    subEl.textContent = subHint;
+    subEl.classList.remove("hidden");
+  } else {
+    subEl.textContent = "";
+    subEl.classList.add("hidden");
+  }
+
+  const b = info.buckets;
+  const chipList = [
+    ["150%", b.ot150],
+    ["200%", b.ot200],
+    ["210%", b.ot210],
+    ["270%", b.ot270],
+    ["300%", b.ot300],
+    ["390%", b.ot390],
+  ].filter(([, v]) => v > 0);
+
+  if (breakdownEl) {
+    if (chipList.length > 0) {
+      breakdownEl.innerHTML = chipList
+        .map(([lbl, v]) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[10px] sm:text-[11px] text-[#475569] num-font"><span class="font-medium text-[#64748B]">${lbl}</span><strong class="text-[#0F172A]">${formatHours(v)}h</strong></span>`)
+        .join("");
+      breakdownEl.classList.remove("hidden");
+    } else {
+      breakdownEl.innerHTML = "";
+      breakdownEl.classList.add("hidden");
+    }
+  }
+
+  const detailParts = chipList.map(([lbl, v]) => `${lbl}: ${formatHours(v)}h`);
+  if (b.ot130 > 0) detailParts.push(`Ca đêm 130%: ${formatHours(b.ot130)}h`);
+  box.title = detailParts.length > 0
+    ? `Chi tiết đến ngày ${info.cutoffDay}/${targetMonth}: ${detailParts.join(" · ")}`
+    : `Chưa có giờ tăng ca tính đến ngày ${info.cutoffDay}/${targetMonth}`;
+}
+
 // Recalculate Current Month UI
 function recalculateMonth(nightShiftsCount) {
   const calc = calculateSalaryForMonth(currentMonth);
+  updateOtToTodayUI(currentYear, currentMonth);
 
   // Update Attendance footer row
   document.getElementById("totStdUnified").innerText = calc.totStd;

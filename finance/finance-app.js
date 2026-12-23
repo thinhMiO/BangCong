@@ -234,7 +234,7 @@
       : "bg-white border-[#CBD5E1] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F766E] outline-none";
 
     root.innerHTML = `
-      <div class="rounded-xl border ${shellCls} overflow-hidden pb-16 lg:pb-0 transition-colors">
+      <div class="${isDark ? "dark" : ""} rounded-xl border ${shellCls} overflow-hidden pb-16 lg:pb-0 transition-colors">
         <!-- FINTECH HEADER -->
         <div class="px-5 py-4 border-b ${isDark ? "border-slate-800 bg-[#111827]" : "border-[#E2E8F0] bg-white"} flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -604,7 +604,7 @@
           <div class="flex flex-wrap gap-1.5" id="expPresetChips">
             ${quickPresets.map(p => `
               <button type="button" data-exp-preset-cat="${p.cat}" data-exp-preset-title="${p.title}" data-exp-preset-budget="${p.budgetKey}"
-                class="exp-preset-chip px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${selectedCat === p.cat
+                class="exp-preset-chip min-h-[34px] px-3 py-1.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${selectedCat === p.cat
                   ? "bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#0F766E] dark:border-[#0F766E]"
                   : "border-[#E2E8F0] dark:border-slate-700 hover:border-[#94A3B8] hover:bg-slate-500/5"}">
                 <i class="${p.icon} text-[11px] opacity-80"></i>
@@ -621,7 +621,7 @@
                   class="w-full px-3.5 py-2.5 rounded-lg border text-base font-bold text-[#DC2626] tabular-nums ${inputCls}">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                   ${[20000, 40000, 50000, 100000, 200000, 500000].map(v => `
-                    <button type="button" data-exp-quick-amt="${v}" class="px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/10 text-[11px] font-medium tabular-nums transition">
+                    <button type="button" data-exp-quick-amt="${v}" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-500/10 text-xs font-medium tabular-nums transition">
                       +${v / 1000}k
                     </button>
                   `).join("")}
@@ -834,7 +834,7 @@
               ${f.targetAmount > 0 ? `
                 <div>
                   <div class="flex justify-between text-[11px] mb-1"><span>Mục tiêu: ${U().formatVND(f.targetAmount)}</span><b>${f.progressPct.toFixed(1)}%</b></div>
-                  <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${f.progressPct}%"></div></div>
+                  <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden"><div class="h-full bg-[#0F766E]" style="width:${f.progressPct}%"></div></div>
                 </div>
               ` : ""}
               <div class="flex gap-1.5 pt-1">
@@ -858,7 +858,7 @@
               </select>
               <input type="number" id="foAmount" required min="1" placeholder="Số tiền (₫)" class="px-3 py-2 rounded-lg border ${inputCls}">
               <input type="text" id="foNote" placeholder="Ghi chú" class="sm:col-span-2 px-3 py-2 rounded-lg border ${inputCls}">
-              <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-emerald-600 text-white font-bold">Ghi nhận Nạp/Rút quỹ</button>
+              <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">Ghi nhận Nạp/Rút quỹ</button>
             </form>
           </div>
 
@@ -874,7 +874,7 @@
                 ${state.funds.map((f, idx) => `<option value="${f.id}" ${idx === 1 ? "selected" : ""}>Đến: ${U().escapeHtml(f.name)}</option>`).join("")}
               </select>
               <input type="text" id="ftNote" placeholder="Ghi chú chuyển quỹ" class="sm:col-span-2 px-3 py-2 rounded-lg border ${inputCls}">
-              <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-amber-600 text-white font-bold">Thực hiện chuyển quỹ</button>
+              <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold transition">Thực hiện chuyển quỹ</button>
             </form>
           </div>
         </div>
@@ -955,8 +955,8 @@
             <p class="${mutedCls}">Bạn có thể nạp/rút quỹ tiết kiệm & quỹ mua vàng tại mục Quản lý quỹ, hoặc mở chi tiết tài sản vàng.</p>
           </div>
           <div class="flex gap-2">
-            <button type="button" data-fin-nav="funds" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">Nạp/Rút Quỹ</button>
-            ${goldTabVisible ? `<button type="button" id="btnJumpToGoldTab" class="px-3 py-2 rounded-lg bg-amber-600 text-white font-bold">Mở Quản Lý Mua Vàng</button>` : ""}
+            <button type="button" data-fin-nav="funds" class="px-3.5 py-2 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition">Nạp/Rút Quỹ</button>
+            ${goldTabVisible ? `<button type="button" id="btnJumpToGoldTab" class="px-3.5 py-2 rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white font-semibold transition">Mở Quản Lý Mua Vàng</button>` : ""}
           </div>
         </div>
       </div>

@@ -8,3 +8,7 @@ README.md
 gold/schema.sql
 wrangler.jsonc
 .assetsignore
+__pycache__
+*.pyc
+BangCong_Backup_*.json
+*.backup.json
