@@ -450,6 +450,12 @@
               <i class="fa-solid fa-print w-4 text-center text-[#475569]"></i>
               <span>In / Xuất PDF</span>
             </button>
+            <div id="backupMenuDivider" class="my-1 border-t border-[#E2E8F0]"></div>
+            <button id="btnOpenBackupRestore" type="button"
+              class="w-full px-3 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] flex items-center gap-2.5 font-medium transition">
+              <i class="fa-solid fa-database w-4 text-center text-[#0F766E]"></i>
+              <span>Sao lưu &amp; Khôi phục</span>
+            </button>
             <div class="my-1 border-t border-[#E2E8F0]"></div>
             <button id="btnResetData" type="button"
               class="w-full px-3 py-2 text-left text-[#DC2626] hover:bg-red-50 flex items-center gap-2.5 font-medium transition">
@@ -1661,6 +1667,115 @@
     </div>
   </div>
 
+  <!-- MODAL SAO LƯU & KHÔI PHỤC DỮ LIỆU (JSON / GOOGLE DRIVE) -->
+  <div id="modalBackupRestore" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-xl shadow-lg max-w-xl w-full border border-[#E2E8F0] overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-semibold text-sm text-[#0F172A] flex items-center gap-2">
+            <i class="fa-solid fa-database text-[#0F766E]"></i>
+            <span>Sao lưu &amp; Khôi phục dữ liệu</span>
+            <span id="backupScopeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">Toàn hệ thống</span>
+          </h3>
+          <p class="text-[11px] text-[#64748B] mt-0.5">Tải file JSON để lưu lên Google Drive hoặc nhập lại khi mất dữ liệu</p>
+        </div>
+        <button type="button" id="btnCloseBackupModal" class="w-7 h-7 rounded-md hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center text-base transition shrink-0">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <!-- SECTION 1: SAO LƯU (EXPORT) -->
+        <section class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-semibold text-[#0F172A] text-xs sm:text-[13px]">1. Sao lưu dữ liệu ra file (.json)</h4>
+              <p class="text-[11px] text-[#64748B] mt-0.5 leading-relaxed">
+                Gồm bảng chấm công, ghi chú tăng ca, cấu hình lương, dữ liệu Mua vàng &amp; Thu chi. Tải về rồi lưu lên Google Drive (không lưu vào repo GitHub công khai).
+              </p>
+            </div>
+          </div>
+
+          <div id="backupCurrentSummary" class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[11px] text-[#334155] leading-relaxed num-font"></div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnDownloadBackupJson"
+              class="px-3.5 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold text-xs transition inline-flex items-center gap-2">
+              <i class="fa-solid fa-download text-[11px]"></i>
+              <span>Tải file backup (.json)</span>
+            </button>
+            <button type="button" id="btnShareBackupJson"
+              class="hidden px-3.5 py-2 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] font-semibold text-xs transition inline-flex items-center gap-2">
+              <i class="fa-solid fa-share-nodes text-[11px] text-[#0F766E]"></i>
+              <span>Chia sẻ / Lưu Drive (Điện thoại)</span>
+            </button>
+          </div>
+          <div id="backupLastSavedText" class="text-[11px] text-[#64748B]"></div>
+          <div id="backupAutoInfoBanner" class="hidden p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-[#065F46] text-[11px] leading-relaxed"></div>
+        </section>
+
+        <!-- SECTION 2: KHÔI PHỤC (IMPORT) -->
+        <section class="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-3">
+          <div>
+            <h4 class="font-semibold text-[#0F172A] text-xs sm:text-[13px]">2. Khôi phục từ file backup (.json)</h4>
+            <p class="text-[11px] text-[#64748B] mt-0.5 leading-relaxed">
+              Hỗ trợ cả file backup tải từ trang này lẫn file sao lưu JSON xuất trực tiếp từ Firebase.
+            </p>
+          </div>
+
+          <label for="inputRestoreBackupFile"
+            class="flex flex-col items-center justify-center gap-1.5 px-4 py-4 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] hover:border-[#94A3B8] cursor-pointer transition text-center">
+            <i class="fa-solid fa-upload text-[#475569] text-sm"></i>
+            <span id="restoreFileLabel" class="font-semibold text-[#0F172A] text-xs">Chọn file backup (.json) từ máy hoặc Google Drive</span>
+            <span class="text-[11px] text-[#64748B]">Chưa ghi đè dữ liệu cho tới khi bạn xem trước và xác nhận</span>
+          </label>
+          <input type="file" id="inputRestoreBackupFile" accept=".json,application/json" class="hidden">
+
+          <div id="restoreErrorBox" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-[#DC2626] text-[11px] font-medium"></div>
+
+          <div id="restorePreviewBox" class="hidden space-y-3 p-3.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-[#0F172A]">Xem trước dữ liệu trong file</span>
+              <span id="restoreSourceBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-[#475569]"></span>
+            </div>
+            <div id="restorePreviewMeta" class="text-[11px] text-[#475569] space-y-1 leading-relaxed num-font"></div>
+            <div id="restorePreviewDetails" class="max-h-40 overflow-y-auto bg-white border border-[#E2E8F0] rounded-lg p-2.5 text-[11px] text-[#334155] space-y-1.5 num-font"></div>
+
+            <div id="restoreModeGroup" class="space-y-2 pt-1">
+              <label class="flex items-start gap-2 cursor-pointer">
+                <input type="radio" name="restoreMode" value="merge" checked class="mt-0.5 accent-[#0F172A]">
+                <span class="text-[11px] text-[#334155]">
+                  <strong class="text-[#0F172A]">Gộp thông minh (Khuyên dùng):</strong> giữ các tháng hiện có không nằm trong file; bổ sung hoặc cập nhật các tháng/module có trong file backup.
+                </span>
+              </label>
+              <label id="restoreModeReplaceWrap" class="flex items-start gap-2 cursor-pointer">
+                <input type="radio" name="restoreMode" value="replace" class="mt-0.5 accent-[#DC2626]">
+                <span class="text-[11px] text-[#334155]">
+                  <strong class="text-[#DC2626]">Ghi đè toàn bộ:</strong> thay toàn bộ dữ liệu nhân sự, chấm công, Vàng &amp; Thu chi theo đúng file backup (giữ nguyên mật khẩu Admin hiện tại).
+                </span>
+              </label>
+            </div>
+
+            <label class="flex items-center gap-2 cursor-pointer pt-1">
+              <input type="checkbox" id="chkRestoreSyncCloud" checked class="accent-[#0F766E]">
+              <span class="text-[11px] font-medium text-[#0F172A]">Đồng bộ ngay lên Firebase Cloud sau khi khôi phục</span>
+            </label>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button type="button" id="btnCancelRestoreFile" class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#475569] font-medium transition">Hủy file</button>
+              <button type="button" id="btnConfirmRestoreBackup" class="px-3.5 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                <span>Khôi phục dữ liệu</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="flex items-center justify-end pt-1">
+          <button type="button" id="btnCloseBackupFooter" class="px-3.5 py-2 rounded-lg border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC] font-medium transition">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL PHÂN QUYỀN MODULE (CHỈ ADMIN) -->
   <div id="modalGoldPerm" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-3 hidden no-print">
     <div class="bg-white rounded-xl shadow-lg max-w-md w-full border border-[#E2E8F0] overflow-hidden">
@@ -1908,7 +2023,7 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261219_fin_stepper"></script>
-  <script src="app.js?v=20261223_holiday_300_only"></script>
+  <script src="app.js?v=20261223_role_backup"></script>
 </body>
 
 </html>
