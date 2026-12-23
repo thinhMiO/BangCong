@@ -2442,11 +2442,11 @@ function applyShiftToDay(month, day, shiftType) {
     };
   } else if (shiftType === "LDAY") {
     // ĐI LÀM NGÀY LỄ - CA NGÀY:
-    // Vẫn hưởng 8h lương ngày Lễ (100%, tính đủ ngày công) + toàn bộ giờ làm tính OT Lễ 300%
+    // Nhận OT Lễ 300% (không cộng thêm 100% lương ngày Lễ), vẫn tính đủ 1 ngày công
     monthlyStore[month][day] = {
       shift: "LDAY",
       std: 8,
-      actual: "L",
+      actual: "",
       ot130: "", ot150: "", ot200: "", ot210: "", ot270: "",
       ot300: 11,
       ot390: ""
@@ -2456,11 +2456,11 @@ function applyShiftToDay(month, day, shiftType) {
     }
   } else if (shiftType === "LNIGHT") {
     // ĐI LÀM NGÀY LỄ - CA ĐÊM:
-    // Vẫn hưởng 8h lương ngày Lễ (100%, tính đủ ngày công) + giờ ngày OT Lễ 300% + giờ đêm OT Lễ đêm 390%
+    // Nhận OT Lễ 300% / OT Lễ đêm 390% (không cộng thêm 100% lương ngày Lễ), vẫn tính đủ 1 ngày công & 1 ca đêm
     monthlyStore[month][day] = {
       shift: "LNIGHT",
       std: 8,
-      actual: "L",
+      actual: "",
       ot130: "", ot150: "", ot200: "", ot210: "", ot270: "",
       ot300: 4,
       ot390: 7.75
@@ -2931,12 +2931,15 @@ function renderUnifiedTable() {
 
     const shift = rData.shift || (parseVal(rData.ot130) > 0 ? "night" : (leaveCode ? leaveCode : (parseVal(rData.actual) > 0 ? "day" : (isSunday ? "off" : ""))));
     if (shift === "night" || shift === "LNIGHT" || parseVal(rData.ot130) > 0) countNightShifts++;
+    const hasHolidayOTRow = (parseVal(rData.ot300) > 0 || parseVal(rData.ot390) > 0);
     const isHolidayWork = (shiftUpper === "LDAY" || shiftUpper === "LNIGHT");
+    const isHolidayReplaced = isHolidayWork || (hasHolidayOTRow && leaveCode === "L");
 
     const rawAct = (rData.actual !== undefined && rData.actual !== null) ? rData.actual.toString().trim().toUpperCase() : "";
-    const leaveBadgeClass = leaveCode ? getLeaveBadgeClass(leaveCode, rawAct) : "";
-    const leaveTitle = isHolidayWork
-      ? "Đi làm ngày Lễ: vẫn hưởng 8h lương Lễ (100%, đủ ngày công) + giờ làm tính OT Lễ 300% / Lễ đêm 390%"
+    const displayActual = (isHolidayReplaced && rawAct === "L") ? "" : (rData.actual !== undefined ? rData.actual : "");
+    const leaveBadgeClass = (leaveCode && !(isHolidayReplaced && rawAct === "L")) ? getLeaveBadgeClass(leaveCode, rawAct) : "";
+    const leaveTitle = isHolidayReplaced
+      ? "Đi làm ngày Lễ: chỉ tính OT Lễ 300% / Lễ đêm 390% (không cộng thêm 100% ngày Lễ), vẫn tính đủ ngày công"
       : (leaveCode ? getLeaveTitle(leaveCode, rawAct) : "Nhập số giờ hoặc mã nghỉ (P, L, NB, N, KL, TD, 4P, 0.5P, 4KL, 0.5KL, 4TD...)");
     const isSpecialLeave = LEAVE_CODES.includes(shiftUpper) || LEAVE_CODES.includes(rawAct) || rawAct === "4";
 
@@ -2945,8 +2948,8 @@ function renderUnifiedTable() {
       ? "bg-today-highlight"
       : (isSunday ? "bg-green-highlight" : "bg-white hover:bg-[#F8FAFC]");
     tr.className = `border-b border-[#E2E8F0] text-center transition-colors ${rowHighlightClass}`;
-    const holidayWorkBadgeHtml = isHolidayWork
-      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-rose-50 text-[#DC2626] border border-rose-200 text-[10px] rounded-full font-semibold align-middle no-print" title="Đi làm ngày Lễ">Lễ</span>`
+    const holidayWorkBadgeHtml = isHolidayReplaced
+      ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-rose-50 text-[#DC2626] border border-rose-200 text-[10px] rounded-full font-semibold align-middle no-print" title="Đi làm ngày Lễ (300%, không cộng 100%)">Lễ</span>`
       : "";
     const todayBadgeHtml = (isToday
       ? ` <span class="ml-1 inline-block px-1.5 py-0.5 bg-amber-100 text-[#854D0E] border border-amber-300/80 text-[10px] rounded-full font-semibold align-middle no-print">Hôm nay</span>`
@@ -2962,9 +2965,9 @@ function renderUnifiedTable() {
           <select onchange="setDayShift(${day}, this.value)" class="h-6 text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded px-1 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
             <option value="" disabled ${!isSpecialLeave && !isHolidayWork ? 'selected' : ''}>Nghỉ/Phép</option>
             <optgroup label="Ngày Lễ">
-              <option value="L" ${!isHolidayWork && (shiftUpper === 'L' || rawAct === 'L') ? 'selected' : ''}>L - Nghỉ lễ (hưởng 100%)</option>
-              <option value="LDAY" ${shiftUpper === 'LDAY' ? 'selected' : ''}>Lễ đi làm - Ca ngày (300%)</option>
-              <option value="LNIGHT" ${shiftUpper === 'LNIGHT' ? 'selected' : ''}>Lễ đi làm - Ca đêm (300% + 390%)</option>
+              <option value="L" ${!isHolidayWork && !isHolidayReplaced && (shiftUpper === 'L' || rawAct === 'L') ? 'selected' : ''}>L - Nghỉ lễ (hưởng 100%)</option>
+              <option value="LDAY" ${shiftUpper === 'LDAY' ? 'selected' : ''}>Lễ đi làm - Ca ngày (300%, ko 100%)</option>
+              <option value="LNIGHT" ${shiftUpper === 'LNIGHT' ? 'selected' : ''}>Lễ đi làm - Ca đêm (300%+390%, ko 100%)</option>
             </optgroup>
             <optgroup label="Cả ngày (8h)">
               <option value="P" ${shiftUpper === 'P' || rawAct === 'P' ? 'selected' : ''}>P - Phép năm (8h)</option>
@@ -2987,7 +2990,7 @@ function renderUnifiedTable() {
         </div>
       </td>
       <td class="border-r border-[#E2E8F0] p-0.5"><input type="text" class="table-input text-[#64748B]" data-day="${day}" data-field="std" value="${rData.std !== undefined ? rData.std : ""}" placeholder="—"></td>
-      <td class="border-r border-[#E2E8F0] p-0.5"><input type="text" class="table-input font-semibold text-[#0F172A] ${leaveBadgeClass}" data-day="${day}" data-field="actual" value="${rData.actual !== undefined ? rData.actual : ""}" placeholder="—" title="${leaveTitle}"></td>
+      <td class="border-r border-[#E2E8F0] p-0.5"><input type="text" class="table-input font-semibold text-[#0F172A] ${leaveBadgeClass}" data-day="${day}" data-field="actual" value="${displayActual}" placeholder="—" title="${leaveTitle}"></td>
       ${OT_NOTE_FIELDS.map((field, idx) => {
         const val = rData[field] !== undefined ? rData[field] : "";
         const hasNote = Boolean(rData.notes && typeof rData.notes === "object" && String(rData.notes[field] || "").trim());
@@ -3507,11 +3510,16 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
 
   for (let day = 1; day <= totalDays; day++) {
     const d = mData[day] || {};
+    const isSundayDay = (new Date(targetYear, monthNum - 1, day).getDay() === 0);
     const parsedAct = parseLeaveAndHours(d.actual);
     const parsedStd = parseLeaveAndHours(d.std);
     const shiftUpper = (d.shift || "").toString().trim().toUpperCase();
-    const isHolidayWorkDay = (shiftUpper === "LDAY" || shiftUpper === "LNIGHT");
-    const parsedShift = isHolidayWorkDay
+    const ot130 = parseVal(d.ot130);
+    const ot300 = parseVal(d.ot300);
+    const ot390 = parseVal(d.ot390);
+    const hasHolidayOT = (ot300 > 0 || ot390 > 0);
+    const isHolidayWorkShift = (shiftUpper === "LDAY" || shiftUpper === "LNIGHT");
+    const parsedShift = isHolidayWorkShift
       ? { code: null, hours: 0, workedHours: 0, leaveHours: 0, dayFraction: 0 }
       : parseLeaveAndHours(shiftUpper);
 
@@ -3523,6 +3531,17 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     if (!parsedAct.code && parsedShift.code) {
       actHours = parsedShift.hours;
       dayFraction = parsedShift.dayFraction;
+    }
+
+    // Quy tắc ngày Lễ:
+    // - Nghỉ Lễ (L, không có OT 300%/390%): hưởng 100% (8h) + tính đủ ngày công
+    // - Đi làm Lễ (LDAY/LNIGHT, hoặc ngày L có nhập OT 300%/390%): KHÔNG hưởng 100% nữa, chỉ tính 300%/390% + vẫn tính đủ 1 ngày công
+    const isHolidayWorkDay = isHolidayWorkShift || (hasHolidayOT && leaveCode === "L");
+    if (isHolidayWorkDay) {
+      actHours = 0;
+      dayFraction = 1;
+    } else if (hasHolidayOT && dayFraction === 0 && !isSundayDay) {
+      dayFraction = 1;
     }
 
     // Đếm số ngày nghỉ (cả ngày = 1, nửa ngày = 0.5)
@@ -3537,8 +3556,6 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     else if (leaveCode === "KL") countKL += leaveWeight;
     else if (leaveCode === "TD") countTD += leaveWeight;
 
-    const ot130 = parseVal(d.ot130);
-
     totStd += parseVal(d.std) || 8;
     totActual += actHours;
     tot130 += ot130;
@@ -3546,13 +3563,13 @@ function calculateSalaryForMonth(monthNum, targetYear = currentYear) {
     tot200 += parseVal(d.ot200);
     tot210 += parseVal(d.ot210);
     tot270 += parseVal(d.ot270);
-    tot300 += parseVal(d.ot300);
-    tot390 += parseVal(d.ot390);
+    tot300 += ot300;
+    tot390 += ot390;
 
     if (d.shift === "night" || d.shift === "LNIGHT" || ot130 > 0) nightShifts++;
 
     // TÍNH NGÀY CÔNG (workedDays):
-    // - Cộng theo dayFraction (VD: cả ngày = 1, nửa ngày = 0.5)
+    // - Cộng theo dayFraction (VD: cả ngày = 1, nửa ngày = 0.5, đi làm Lễ = 1)
     // - Hoặc có ca đêm 130%
     if (dayFraction > 0) {
       workedDays += dayFraction;
