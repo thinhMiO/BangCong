@@ -8,6 +8,7 @@
 
   const PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
   const PDFJS_WORKER_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const TESSERACT_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
 
   const RATE_TO_FIELD = {
     100: "actual",
@@ -63,6 +64,15 @@
   let lastComparison = null;
   let currentFilter = "diff"; // "diff" | "all" | "match"
   let pdfJsPromise = null;
+  let tesseractPromise = null;
+  let ocrCancelRequested = false;
+  let activeOcrWorker = null;
+  let currentSourceImage = null; // HTMLImageElement for preview / drag-crop re-OCR
+  let currentSourceImageName = "";
+  let currentSourceImageUrl = "";
+  let currentCropRect = null; // normalized { x, y, w, h } in [0..1]
+  let isDraggingCrop = false;
+  let dragStartPt = null;
 
   function esc(val) {
     return String(val === undefined || val === null ? "" : val)
@@ -499,7 +509,10 @@
   }
 
   // Parse PDF pages (already extracted via PDF.js getTextContent().items)
-  function parsePdfItemsByPage(pagesItems, fileName) {
+  function parsePdfItemsByPage(pagesItems, fileName, opts) {
+    const options = opts || {};
+    const yTol = (typeof options.yTol === "number" && options.yTol > 0) ? options.yTol : 3.2;
+    const isOcrMode = Boolean(options.ocrMode);
     const empMap = {};
     const daysSeen = new Set();
     let totalItems = 0;
@@ -510,11 +523,11 @@
     let lastMinDayX = null;
     let lastCodeColX = null;
     let lastNameColX = null;
-    let lastSpacing = 22;
+    let lastSpacing = isOcrMode ? 48 : 22;
 
     for (const pageItems of pagesItems) {
       totalItems += (pageItems || []).length;
-      const lines = groupPdfItemsIntoLines(pageItems || []);
+      const lines = groupPdfItemsIntoLines(pageItems || [], yTol);
       let colMap = lastColMap;
       let rateColX = lastRateColX;
       let maxDayX = lastMaxDayX;
@@ -523,6 +536,76 @@
       let nameColX = lastNameColX;
       let spacing = lastSpacing;
       let currentEmp = null;
+
+      // Helper to extract an ascending day header run (>= 5 days) from a line
+      const extractDayRun = (lineObj) => {
+        const dayCandidates = lineObj.items
+          .map(it => ({ day: parseDayHeaderToken(isOcrMode ? normalizeOcrDayHeader(it.str) : it.str), cx: it.cx, x: it.x }))
+          .filter(x => x.day !== null);
+        if (dayCandidates.length < 5) return null;
+        let bestRun = [];
+        let curRun = [];
+        for (const dc of dayCandidates) {
+          if (!curRun.length) curRun.push(dc);
+          else {
+            const prev = curRun[curRun.length - 1];
+            if (dc.day > prev.day && dc.day - prev.day <= 3 && dc.cx > prev.cx) curRun.push(dc);
+            else if (dc.day === 1) {
+              if (curRun.length > bestRun.length) bestRun = curRun;
+              curRun = [dc];
+            }
+          }
+        }
+        if (curRun.length > bestRun.length) bestRun = curRun;
+        return bestRun.length >= 5 ? bestRun : null;
+      };
+
+      const applyHeaderRun = (bestRun, liIdx) => {
+        colMap = bestRun;
+        minDayX = bestRun[0].cx;
+        maxDayX = bestRun[bestRun.length - 1].cx;
+        const diffs = [];
+        for (let i = 1; i < bestRun.length; i++) {
+          const step = bestRun[i].day - bestRun[i - 1].day;
+          if (step > 0) diffs.push((bestRun[i].cx - bestRun[i - 1].cx) / step);
+        }
+        if (diffs.length) {
+          diffs.sort((a, b) => a - b);
+          spacing = diffs[Math.floor(diffs.length / 2)] || (isOcrMode ? 48 : 22);
+        }
+        codeColX = null;
+        nameColX = null;
+        for (let hi = Math.max(0, liIdx - 2); hi <= Math.min(lines.length - 1, liIdx + 2); hi++) {
+          for (const it of lines[hi].items) {
+            if (it.cx >= minDayX - spacing * 0.4) continue;
+            const tn = stripVN(it.str);
+            if (codeColX === null && (tn.includes("ma nhan vien") || tn.includes("ma nv") || tn.includes("msnv") || it.str.includes("工号"))) {
+              codeColX = it.cx;
+            }
+            if (nameColX === null && (tn.includes("ho ten") || tn.includes("ho va ten") || it.str.includes("姓名"))) {
+              nameColX = it.cx;
+            }
+          }
+        }
+        rateColX = null;
+        lastColMap = colMap;
+        lastMinDayX = minDayX;
+        lastMaxDayX = maxDayX;
+        lastCodeColX = codeColX;
+        lastNameColX = nameColX;
+        lastSpacing = spacing;
+      };
+
+      // Pre-seed colMap if the first employee rows appear ABOVE the first day header on the same image/page
+      if (!colMap) {
+        for (let pi = 0; pi < lines.length; pi++) {
+          const preRun = extractDayRun(lines[pi]);
+          if (preRun) {
+            applyHeaderRun(preRun, pi);
+            break;
+          }
+        }
+      }
 
       // Remember recent employee header tokens because merged vertical cells sometimes center code/name on row 4 of 8!
       let blockRows = [];
@@ -563,7 +646,7 @@
           }
           const nameLineY = filtered[0].y;
           foundName = filtered
-            .filter(it => Math.abs(it.y - nameLineY) <= 5)
+            .filter(it => Math.abs(it.y - nameLineY) <= Math.max(5, yTol * 1.4))
             .sort((a, b) => a.x - b.x)
             .map(it => it.str)
             .join(" ")
@@ -591,10 +674,12 @@
                 }
               }
               if (best && bestDist <= spacing * 0.65) {
+                const tok = isOcrMode ? normalizeOcrCellToken(it.str) : it.str;
+                if (!tok) continue;
                 daysSeen.add(best.day);
                 if (!currentEmp.days[best.day]) currentEmp.days[best.day] = {};
                 const prev = currentEmp.days[best.day][field];
-                currentEmp.days[best.day][field] = prev ? joinPdfCellTokens(prev, it.str) : it.str;
+                currentEmp.days[best.day][field] = prev ? joinPdfCellTokens(prev, tok) : tok;
               }
             }
           }
@@ -605,62 +690,11 @@
       for (let li = 0; li < lines.length; li++) {
         const line = lines[li];
         // 1. Detect day header line (>= 5 ascending days 01..31)
-        const dayCandidates = line.items
-          .map(it => ({ day: parseDayHeaderToken(it.str), cx: it.cx, x: it.x }))
-          .filter(x => x.day !== null);
-        if (dayCandidates.length >= 5) {
-          let bestRun = [];
-          let curRun = [];
-          for (const dc of dayCandidates) {
-            if (!curRun.length) curRun.push(dc);
-            else {
-              const prev = curRun[curRun.length - 1];
-              if (dc.day > prev.day && dc.day - prev.day <= 3 && dc.cx > prev.cx) curRun.push(dc);
-              else if (dc.day === 1) {
-                if (curRun.length > bestRun.length) bestRun = curRun;
-                curRun = [dc];
-              }
-            }
-          }
-          if (curRun.length > bestRun.length) bestRun = curRun;
-          if (bestRun.length >= 5) {
-            flushBlock();
-            colMap = bestRun;
-            minDayX = bestRun[0].cx;
-            maxDayX = bestRun[bestRun.length - 1].cx;
-            const diffs = [];
-            for (let i = 1; i < bestRun.length; i++) {
-              const step = bestRun[i].day - bestRun[i - 1].day;
-              if (step > 0) diffs.push((bestRun[i].cx - bestRun[i - 1].cx) / step);
-            }
-            if (diffs.length) {
-              diffs.sort((a, b) => a - b);
-              spacing = diffs[Math.floor(diffs.length / 2)] || 22;
-            }
-            // Detect codeColX & nameColX from surrounding header lines (current & nearby lines)
-            codeColX = null;
-            nameColX = null;
-            for (let hi = Math.max(0, li - 2); hi <= Math.min(lines.length - 1, li + 2); hi++) {
-              for (const it of lines[hi].items) {
-                if (it.cx >= minDayX - spacing * 0.4) continue;
-                const tn = stripVN(it.str);
-                if (codeColX === null && (tn.includes("ma nhan vien") || tn.includes("ma nv") || tn.includes("msnv") || it.str.includes("工号"))) {
-                  codeColX = it.cx;
-                }
-                if (nameColX === null && (tn.includes("ho ten") || tn.includes("ho va ten") || it.str.includes("姓名"))) {
-                  nameColX = it.cx;
-                }
-              }
-            }
-            rateColX = null;
-            lastColMap = colMap;
-            lastMinDayX = minDayX;
-            lastMaxDayX = maxDayX;
-            lastCodeColX = codeColX;
-            lastNameColX = nameColX;
-            lastSpacing = spacing;
-            continue;
-          }
+        const bestRun = extractDayRun(line);
+        if (bestRun) {
+          flushBlock();
+          applyHeaderRun(bestRun, li);
+          continue;
         }
 
         if (!colMap) continue;
@@ -670,7 +704,8 @@
         let rateVal = null;
         for (const it of line.items) {
           const allowDec = (rateColX !== null && Math.abs(it.cx - rateColX) <= spacing * 0.45);
-          const rv = parseRateToken(it.str, allowDec);
+          const tokStr = isOcrMode ? normalizeOcrRateToken(it.str) : it.str;
+          const rv = parseRateToken(tokStr, allowDec);
           if (rv !== null && it.cx > maxDayX - spacing * 0.2) {
             rateVal = rv;
             rateItem = it;
@@ -736,6 +771,431 @@
     return pdfJsPromise;
   }
 
+  // ========================================================
+  // CLIENT-SIDE OCR FOR IMAGES & SCANNED PDFs (Tesseract.js)
+  // ========================================================
+  function cleanOcrBorderChars(str) {
+    return String(str || "")
+      .replace(/^[\|\¦\[\]\{\}~_«»`'"“”‘’]+|[\|\¦\[\]\{\}~_«»`'"“”‘’]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function normalizeOcrRateToken(raw) {
+    let s = cleanOcrBorderChars(raw).replace(/[°º]/g, "").replace(/\s+/g, "");
+    if (!s) return "";
+    // Fix O/o -> 0 and I/l -> 1 when followed by "%"
+    if (s.includes("%")) {
+      s = s.replace(/[Oo]/g, "0").replace(/[Il\|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+    }
+    return s;
+  }
+
+  function normalizeOcrDayHeader(raw) {
+    let s = cleanOcrBorderChars(raw).replace(/\s+/g, "");
+    if (!s || s.length > 4) return "";
+    if (/^[0-9OoIl]{1,2}$/.test(s)) {
+      return s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
+    }
+    return s;
+  }
+
+  function normalizeOcrCellToken(raw) {
+    let s = cleanOcrBorderChars(raw);
+    if (!s) return "";
+    // Keep pure single leave codes intact (especially uppercase L!)
+    const upNoSpace = s.toUpperCase().replace(/\s+/g, "");
+    if (["P", "L", "NB", "N", "KL", "TD"].includes(upNoSpace)) return upNoSpace;
+    // Lowercase "p" attached to number -> "8P"
+    s = s.replace(/(\d)([pklnbtd]{1,2})(?=[,;\s]|$)/gi, (_, d, c) => `${d}${c.toUpperCase()}`);
+    // Fix O->0, l->1, S->5, B->8 only inside numeric/decimal contexts
+    if (/^[\dOoIlSB.,;:\-\s]+$/.test(s)) {
+      s = s.replace(/[Oo]/g, "0").replace(/[lI]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+    } else if (/^[\dOoIlSB.,]+(?:KL|TD|NB|P|L|N)/i.test(s)) {
+      s = s.replace(/^([\dOoIlSB.,]+)/, m => m.replace(/[Oo]/g, "0").replace(/[lI]/g, "1").replace(/S/g, "5").replace(/B/g, "8"));
+    }
+    // Strip stray dots/dashes left alone
+    if (/^[.\-:;|]+$/.test(s)) return "";
+    return s.trim();
+  }
+
+  // Erase long thin table grid lines on a grayscale Uint8Array so borders aren't read as "|" or "1"
+  function eraseGridLinesFromGray(gray, width, height) {
+    const darkThr = 165;
+    const minHRun = Math.max(60, Math.round(width * 0.22));
+    const minVRun = Math.max(50, Math.round(height * 0.18));
+    const hMask = new Uint8Array(gray.length);
+    const vMask = new Uint8Array(gray.length);
+
+    // 1. Horizontal long dark runs (max vertical thickness <= 9px)
+    for (let y = 0; y < height; y++) {
+      const rowOff = y * width;
+      let runStart = -1;
+      for (let x = 0; x <= width; x++) {
+        const isDark = x < width && gray[rowOff + x] < darkThr;
+        if (isDark && runStart === -1) {
+          runStart = x;
+        } else if (!isDark && runStart !== -1) {
+          if (x - runStart >= minHRun) {
+            for (let rx = runStart; rx < x; rx++) hMask[rowOff + rx] = 1;
+          }
+          runStart = -1;
+        }
+      }
+    }
+    // Filter out thick horizontal dark bands (> 9px tall)
+    for (let x = 0; x < width; x++) {
+      let y = 0;
+      while (y < height) {
+        if (!hMask[y * width + x]) { y++; continue; }
+        let y2 = y;
+        while (y2 < height && hMask[y2 * width + x]) y2++;
+        if (y2 - y > 9) {
+          for (let ky = y; ky < y2; ky++) hMask[ky * width + x] = 0;
+        }
+        y = y2;
+      }
+    }
+
+    // 2. Vertical long dark runs (max horizontal thickness <= 9px)
+    for (let x = 0; x < width; x++) {
+      let runStart = -1;
+      for (let y = 0; y <= height; y++) {
+        const isDark = y < height && gray[y * width + x] < darkThr;
+        if (isDark && runStart === -1) {
+          runStart = y;
+        } else if (!isDark && runStart !== -1) {
+          if (y - runStart >= minVRun) {
+            for (let ry = runStart; ry < y; ry++) vMask[ry * width + x] = 1;
+          }
+          runStart = -1;
+        }
+      }
+    }
+    // Filter out thick vertical dark bands (> 9px wide)
+    for (let y = 0; y < height; y++) {
+      const rowOff = y * width;
+      let x = 0;
+      while (x < width) {
+        if (!vMask[rowOff + x]) { x++; continue; }
+        let x2 = x;
+        while (x2 < width && vMask[rowOff + x2]) x2++;
+        if (x2 - x > 9) {
+          for (let kx = x; kx < x2; kx++) vMask[rowOff + kx] = 0;
+        }
+        x = x2;
+      }
+    }
+
+    let erased = 0;
+    for (let i = 0; i < gray.length; i++) {
+      if (hMask[i] || vMask[i]) {
+        gray[i] = 255;
+        erased++;
+      }
+    }
+    return erased;
+  }
+
+  function preprocessCanvasForOcr(srcCanvas) {
+    const srcW = srcCanvas.width;
+    const srcH = srcCanvas.height;
+    if (!srcW || !srcH) return srcCanvas;
+
+    // Upscale small screenshots for crisp digit recognition while staying safe for mobile RAM
+    const maxSide = 3600;
+    const maxPixels = 11000000;
+    const longSide = Math.max(srcW, srcH);
+    let scale = longSide < 2400 ? Math.min(2.6, 2800 / longSide) : 1;
+    if (longSide * scale > maxSide) scale = maxSide / longSide;
+    if (srcW * srcH * scale * scale > maxPixels) {
+      scale = Math.sqrt(maxPixels / (srcW * srcH));
+    }
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const gray = new Uint8Array(w * h);
+
+    // Grayscale (luminance turns yellow Sunday columns #FFFF00 -> bright ~226!)
+    const hist = new Uint32Array(256);
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      const lum = Math.min(255, Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]));
+      gray[p] = lum;
+      hist[lum]++;
+    }
+
+    // Percentile contrast stretch so gray scans become crisp black-on-white
+    const totalPx = w * h;
+    let lo = 0, hi = 255, acc = 0;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= totalPx * 0.01) { lo = v; break; }
+    }
+    acc = 0;
+    for (let v = 255; v >= 0; v--) {
+      acc += hist[v];
+      if (acc >= totalPx * 0.12) { hi = v; break; }
+    }
+    const span = Math.max(40, hi - lo);
+    for (let p = 0; p < gray.length; p++) {
+      let g = Math.round(((gray[p] - lo) * 255) / span);
+      if (g < 0) g = 0;
+      else if (g > 255) g = 255;
+      // Gently brighten near-white paper (including yellow Sunday background)
+      if (g > 210) g = 255;
+      gray[p] = g;
+    }
+
+    eraseGridLinesFromGray(gray, w, h);
+
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      const g = gray[p];
+      data[i] = g;
+      data[i + 1] = g;
+      data[i + 2] = g;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return out;
+  }
+
+  function extractWordsFromTesseractResult(res) {
+    const data = res && res.data ? res.data : {};
+    if (Array.isArray(data.words) && data.words.length > 0) return data.words;
+    const out = [];
+    if (Array.isArray(data.blocks)) {
+      data.blocks.forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => (l.words || []).forEach(w => out.push(w)))));
+    }
+    return out;
+  }
+
+  // Convert Tesseract word bounding boxes into PDF-style coordinate items + adaptive yTol
+  function buildItemsFromOcrWords(words, imgHeight) {
+    const cleaned = [];
+    const heights = [];
+    for (const w of words || []) {
+      if (!w || !w.bbox) continue;
+      const rawText = cleanOcrBorderChars(w.text);
+      if (!rawText) continue;
+      const { x0, y0, x1, y1 } = w.bbox;
+      const bw = Math.max(1, x1 - x0);
+      const bh = Math.max(1, y1 - y0);
+      heights.push(bh);
+      cleaned.push({
+        str: rawText,
+        x: x0,
+        y: imgHeight - (y0 + y1) / 2,
+        w: bw,
+        h: bh
+      });
+    }
+    heights.sort((a, b) => a - b);
+    const medianH = heights.length ? heights[Math.floor(heights.length / 2)] : 16;
+    const yTol = Math.max(4, Math.min(28, medianH * 0.65));
+
+    // Merge split adjacent tokens like "100" + "%" -> "100%", "8" + "P" -> "8P"
+    cleaned.sort((a, b) => (Math.abs(a.y - b.y) <= yTol ? a.x - b.x : b.y - a.y));
+    const merged = [];
+    for (const cur of cleaned) {
+      const prev = merged[merged.length - 1];
+      if (prev && Math.abs(prev.y - cur.y) <= yTol) {
+        const gap = cur.x - (prev.x + prev.w);
+        if (gap >= -4 && gap <= Math.max(12, medianH * 0.9)) {
+          if (/^\d{3}$/.test(prev.str) && cur.str === "%") {
+            prev.str = `${prev.str}%`;
+            prev.w = (cur.x + cur.w) - prev.x;
+            continue;
+          }
+          if (/^\d+(?:[.,]\d+)?$/.test(prev.str) && /^(P|p|L|NB|N|KL|TD)$/i.test(cur.str) && gap <= Math.max(8, medianH * 0.55)) {
+            prev.str = `${prev.str}${cur.str.toUpperCase()}`;
+            prev.w = (cur.x + cur.w) - prev.x;
+            continue;
+          }
+        }
+      }
+      merged.push(Object.assign({}, cur));
+    }
+
+    const items = merged.map(it => ({
+      str: it.str,
+      width: it.w,
+      transform: [1, 0, 0, 1, it.x, it.y]
+    }));
+    return { items, yTol };
+  }
+
+  function ensureTesseract() {
+    if (global.Tesseract) return Promise.resolve(global.Tesseract);
+    if (tesseractPromise) return tesseractPromise;
+    tesseractPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = TESSERACT_CDN;
+      s.async = true;
+      s.onload = () => {
+        if (global.Tesseract) resolve(global.Tesseract);
+        else reject(new Error("Không khởi tạo được thư viện OCR Tesseract.js."));
+      };
+      s.onerror = () => {
+        tesseractPromise = null;
+        reject(new Error("Không tải được bộ đọc ảnh OCR (Tesseract.js). Hãy kiểm tra kết nối mạng."));
+      };
+      document.head.appendChild(s);
+    });
+    return tesseractPromise;
+  }
+
+  function setOcrProgress(visible, pct = 0, label = "") {
+    const wrap = document.getElementById("compareOcrProgressWrap");
+    const bar = document.getElementById("compareOcrProgressBar");
+    const text = document.getElementById("compareOcrProgressText");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden", !visible);
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+    if (text) text.textContent = label;
+  }
+
+  async function runOcrOnCanvases(canvases, onProgress) {
+    ocrCancelRequested = false;
+    const Tesseract = await ensureTesseract();
+    const pagesItems = [];
+    let maxYTol = 4;
+
+    if (onProgress) onProgress(5, "Đang khởi tạo bộ đọc ảnh OCR...");
+    const worker = await Tesseract.createWorker("eng", 1, {
+      logger: (m) => {
+        if (!m || ocrCancelRequested) return;
+        if (m.status === "recognizing text" && onProgress) {
+          onProgress(15 + Math.round((m.progress || 0) * 75), `Đang nhận diện chữ & số (${Math.round((m.progress || 0) * 100)}%)...`);
+        } else if (m.status === "loading language traineddata" && onProgress) {
+          onProgress(8 + Math.round((m.progress || 0) * 7), "Đang tải dữ liệu nhận diện lần đầu...");
+        }
+      }
+    });
+    activeOcrWorker = worker;
+
+    try {
+      await worker.setParameters({
+        tessedit_pageseg_mode: "6",
+        preserve_interword_spaces: "1"
+      });
+      for (let i = 0; i < canvases.length; i++) {
+        if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
+        if (onProgress && canvases.length > 1) {
+          onProgress(15 + Math.round((i / canvases.length) * 75), `Đang đọc trang ${i + 1}/${canvases.length}...`);
+        }
+        const prepped = preprocessCanvasForOcr(canvases[i]);
+        // Tesseract.js v5+ disables blocks/words output unless explicitly requested via 3rd arg
+        const res = await worker.recognize(prepped, {}, { blocks: true, text: true });
+        if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
+        const words = extractWordsFromTesseractResult(res);
+        const { items, yTol } = buildItemsFromOcrWords(words, prepped.height);
+        pagesItems.push(items);
+        if (yTol > maxYTol) maxYTol = yTol;
+      }
+      return { pagesItems, yTol: maxYTol };
+    } finally {
+      activeOcrWorker = null;
+      try { await worker.terminate(); } catch (_) {}
+    }
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => resolve({ img, url });
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Không đọc được file ảnh này."));
+      };
+      img.src = url;
+    });
+  }
+
+  function canvasFromImage(img, cropNorm) {
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const r = cropNorm || { x: 0, y: 0, w: 1, h: 1 };
+    const sx = Math.max(0, Math.round(r.x * natW));
+    const sy = Math.max(0, Math.round(r.y * natH));
+    const sw = Math.max(1, Math.min(natW - sx, Math.round(r.w * natW)));
+    const sh = Math.max(1, Math.min(natH - sy, Math.round(r.h * natH)));
+    const c = document.createElement("canvas");
+    c.width = sw;
+    c.height = sh;
+    c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    return c;
+  }
+
+  function drawPreviewCanvas() {
+    const canvas = document.getElementById("comparePreviewCanvas");
+    const btnRecrop = document.getElementById("btnOcrRecrop");
+    if (!canvas || !currentSourceImage) return;
+    const natW = currentSourceImage.naturalWidth || currentSourceImage.width;
+    const natH = currentSourceImage.naturalHeight || currentSourceImage.height;
+    const maxDisplayW = 900;
+    const scale = natW > maxDisplayW ? maxDisplayW / natW : 1;
+    canvas.width = Math.max(1, Math.round(natW * scale));
+    canvas.height = Math.max(1, Math.round(natH * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(currentSourceImage, 0, 0, canvas.width, canvas.height);
+
+    if (currentCropRect && currentCropRect.w > 0.02 && currentCropRect.h > 0.02) {
+      const rx = currentCropRect.x * canvas.width;
+      const ry = currentCropRect.y * canvas.height;
+      const rw = currentCropRect.w * canvas.width;
+      const rh = currentCropRect.h * canvas.height;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+      ctx.fillRect(0, 0, canvas.width, ry);
+      ctx.fillRect(0, ry + rh, canvas.width, canvas.height - (ry + rh));
+      ctx.fillRect(0, ry, rx, rh);
+      ctx.fillRect(rx + rw, ry, canvas.width - (rx + rw), rh);
+      ctx.strokeStyle = "#1D4ED8";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rx, ry, rw, rh);
+      btnRecrop?.removeAttribute("disabled");
+    } else {
+      btnRecrop?.setAttribute("disabled", "disabled");
+    }
+  }
+
+  function showImagePreview(img, url, fileName) {
+    if (currentSourceImageUrl && currentSourceImageUrl !== url) {
+      try { URL.revokeObjectURL(currentSourceImageUrl); } catch (_) {}
+    }
+    currentSourceImage = img;
+    currentSourceImageUrl = url;
+    currentSourceImageName = fileName || "anh-bang-cong.png";
+    currentCropRect = null;
+    document.getElementById("compareImagePreviewWrap")?.classList.remove("hidden");
+    const zoomImg = document.getElementById("compareLightboxImg");
+    if (zoomImg) zoomImg.src = url;
+    drawPreviewCanvas();
+  }
+
+  function hideImagePreview() {
+    if (currentSourceImageUrl) {
+      try { URL.revokeObjectURL(currentSourceImageUrl); } catch (_) {}
+    }
+    currentSourceImage = null;
+    currentSourceImageUrl = "";
+    currentSourceImageName = "";
+    currentCropRect = null;
+    document.getElementById("compareImagePreviewWrap")?.classList.add("hidden");
+  }
+
   async function parsePdfBuffer(arrayBuffer, fileName) {
     const pdfjs = await ensurePdfJs();
     const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
@@ -745,7 +1205,32 @@
       const tc = await page.getTextContent();
       pagesItems.push(tc.items || []);
     }
-    return parsePdfItemsByPage(pagesItems, fileName);
+    const parsed = parsePdfItemsByPage(pagesItems, fileName);
+    if (parsed.isScanned && doc.numPages > 0) {
+      parsed._pdfDoc = doc;
+    }
+    return parsed;
+  }
+
+  async function ocrScannedPdfDoc(doc, fileName) {
+    const maxPages = Math.min(doc.numPages, 6);
+    const canvases = [];
+    for (let p = 1; p <= maxPages; p++) {
+      setOcrProgress(true, 3, `Đang chuyển trang PDF ${p}/${maxPages} sang ảnh để đọc chữ...`);
+      const page = await doc.getPage(p);
+      const vp = page.getViewport({ scale: 2.5 });
+      const c = document.createElement("canvas");
+      c.width = Math.round(vp.width);
+      c.height = Math.round(vp.height);
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      canvases.push(c);
+    }
+    const { pagesItems, yTol } = await runOcrOnCanvases(canvases, (pct, lbl) => setOcrProgress(true, pct, lbl));
+    const parsed = parsePdfItemsByPage(pagesItems, fileName, { yTol, ocrMode: true });
+    parsed.sourceType = "pdf_ocr";
+    parsed.ocrPages = maxPages;
+    parsed.totalPdfPages = doc.numPages;
+    return parsed;
   }
 
   function matchEmployee(companyEmployees, targetCardId, targetName) {
@@ -1001,6 +1486,16 @@
         : (lastMatchedType === "exact_name"
           ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-medium">Khớp theo họ tên</span>`
           : "");
+      const isOcrSource = lastParsedMeta.sourceType === "image" || lastParsedMeta.sourceType === "pdf_ocr";
+      const srcLabel = lastParsedMeta.sourceType === "image"
+        ? "ẢNH OCR"
+        : (lastParsedMeta.sourceType === "pdf_ocr" ? "PDF SCAN OCR" : lastParsedMeta.sourceType.toUpperCase());
+      const ocrBanner = isOcrSource
+        ? `<div class="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[#92400E] text-[10.5px] leading-snug">
+            <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+            Kết quả đọc từ ảnh (OCR) có thể nhận nhầm số mờ/nhỏ — hãy đối chiếu lại với ảnh gốc ở khung xem trước trước khi bấm <b>Lấy số CT</b>.
+           </div>`
+        : "";
       matchInfoEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1008,8 +1503,9 @@
             <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#1D4ED8] font-semibold num-font">${esc(lastMatchedEmp.code || "---")}</span>
             ${matchHint}
           </div>
-          <span class="text-[11px] text-[#64748B]">Đối chiếu Tháng ${m}/${y} · File có ngày <b>${lastParsedMeta.minDay}–${lastParsedMeta.maxDay}</b> (${lastParsedMeta.sourceType.toUpperCase()})</span>
+          <span class="text-[11px] text-[#64748B]">Đối chiếu Tháng ${m}/${y} · File có ngày <b>${lastParsedMeta.minDay}–${lastParsedMeta.maxDay}</b> (${srcLabel})</span>
         </div>
+        ${ocrBanner}
       `;
     }
 
@@ -1123,61 +1619,107 @@
     }
   }
 
+  function applyParsedResult(parsed) {
+    if (!parsed.employees || !parsed.employees.length) {
+      document.getElementById("compareResultSection")?.classList.add("hidden");
+      const tokenInfo = (parsed.totalItems !== undefined && (parsed.sourceType === "image" || parsed.sourceType === "pdf_ocr"))
+        ? ` (Đọc được ${parsed.totalItems} mục chữ/số từ ảnh.)`
+        : "";
+      const extraHint = (parsed.sourceType === "image" || parsed.sourceType === "pdf_ocr")
+        ? " Mẹo: kéo khung cắt trên ảnh để khoanh gọn dòng tiêu đề ngày (01..31) và đúng khối 8 dòng nhân viên của bạn, rồi bấm “Đọc lại vùng đã chọn”."
+        : "";
+      setStatus("Không nhận diện được bảng chấm công trong file. Hãy kiểm tra file có các cột ngày (01..31) và các dòng tỷ lệ 100%–390%." + tokenInfo + extraHint, "error");
+      return;
+    }
+
+    lastParsedMeta = parsed;
+    lastParsedEmployees = parsed.employees;
+
+    const empInfo = getActiveEmployeeInfo();
+    const overrideCodeEl = document.getElementById("compareCodeOverride");
+    const queryCode = (overrideCodeEl && overrideCodeEl.value.trim()) ? overrideCodeEl.value.trim() : empInfo.cardId;
+    const mRes = matchEmployee(parsed.employees, queryCode, empInfo.name);
+    lastMatchedEmp = mRes ? mRes.emp : null;
+    lastMatchedType = mRes ? mRes.matchType : "";
+
+    currentFilter = "diff";
+    renderResultsUI();
+
+    if (lastMatchedEmp) {
+      const diffCount = lastComparison ? lastComparison.diffDays : 0;
+      setStatus(
+        diffCount === 0
+          ? `Đã đối chiếu xong (${parsed.employees.length} NV). Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
+          : `Tìm thấy ${lastMatchedEmp.name || lastMatchedEmp.code} — phát hiện ${diffCount} ngày có sai lệch.`,
+        diffCount === 0 ? "ok" : "info"
+      );
+    } else {
+      setStatus(`Đã đọc ${parsed.employees.length} nhân viên nhưng chưa khớp tự động mã "${queryCode}". Hãy chọn đúng tên trong danh sách.`, "error");
+    }
+  }
+
+  async function runOcrOnCurrentImage(cropNorm) {
+    if (!currentSourceImage) return;
+    setStatus("Đang đọc chữ và số từ ảnh bằng OCR...", "info");
+    setOcrProgress(true, 5, "Đang xử lý ảnh (tăng nét & xóa đường kẻ bảng)...");
+    try {
+      const c = canvasFromImage(currentSourceImage, cropNorm);
+      const { pagesItems, yTol } = await runOcrOnCanvases([c], (pct, lbl) => setOcrProgress(true, pct, lbl));
+      const parsed = parsePdfItemsByPage(pagesItems, currentSourceImageName, { yTol, ocrMode: true });
+      parsed.sourceType = "image";
+      setOcrProgress(false);
+      applyParsedResult(parsed);
+    } catch (err) {
+      setOcrProgress(false);
+      setStatus("Lỗi đọc ảnh OCR: " + (err && err.message ? err.message : err), "error");
+    }
+  }
+
   async function handleFileSelected(file) {
     if (!file) return;
     const label = document.getElementById("compareFileLabel");
-    if (label) label.textContent = file.name;
+    const displayName = file.name || "anh-dan-tu-clipboard.png";
+    if (label) label.textContent = displayName;
     setStatus("Đang đọc và phân tích file chấm công công ty...", "info");
+    setOcrProgress(false);
 
     try {
-      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      const ext = (displayName.split(".").pop() || "").toLowerCase();
+      const isImage = (file.type && file.type.startsWith("image/")) || ["png", "jpg", "jpeg", "webp", "bmp"].includes(ext);
+
+      if (isImage) {
+        const { img, url } = await loadImageFromFile(file);
+        showImagePreview(img, url, displayName);
+        await runOcrOnCurrentImage(null);
+        return;
+      }
+
+      hideImagePreview();
       const buf = await file.arrayBuffer();
       let parsed;
       if (ext === "pdf") {
-        parsed = await parsePdfBuffer(buf, file.name);
+        parsed = await parsePdfBuffer(buf, displayName);
         if (parsed.isScanned) {
-          document.getElementById("compareResultSection")?.classList.add("hidden");
-          setStatus("PDF này là ảnh scan không có lớp chữ. Vui lòng xuất file Excel (.xlsx) hoặc PDF dạng text từ hệ thống chấm công công ty.", "error");
-          return;
+          if (parsed._pdfDoc) {
+            setStatus("PDF là bản scan ảnh — đang chuyển sang chế độ đọc ảnh OCR trực tiếp trên máy...", "info");
+            parsed = await ocrScannedPdfDoc(parsed._pdfDoc, displayName);
+            setOcrProgress(false);
+          } else {
+            document.getElementById("compareResultSection")?.classList.add("hidden");
+            setStatus("PDF này là ảnh scan không đọc được. Vui lòng chụp ảnh rõ nét hoặc xuất file Excel (.xlsx).", "error");
+            return;
+          }
         }
       } else if (["xlsx", "xls", "csv"].includes(ext)) {
-        parsed = parseExcelBuffer(buf, file.name);
+        parsed = parseExcelBuffer(buf, displayName);
       } else {
-        setStatus("Định dạng chưa hỗ trợ. Vui lòng chọn file .xlsx, .xls, .csv hoặc .pdf.", "error");
+        setStatus("Định dạng chưa hỗ trợ. Vui lòng chọn ảnh (.png, .jpg, .webp), .xlsx, .xls, .csv hoặc .pdf.", "error");
         return;
       }
 
-      if (!parsed.employees || !parsed.employees.length) {
-        document.getElementById("compareResultSection")?.classList.add("hidden");
-        setStatus("Không nhận diện được bảng chấm công trong file. Hãy kiểm tra file có các cột ngày (01..31) và các dòng tỷ lệ 100%–390%.", "error");
-        return;
-      }
-
-      lastParsedMeta = parsed;
-      lastParsedEmployees = parsed.employees;
-
-      const empInfo = getActiveEmployeeInfo();
-      const overrideCodeEl = document.getElementById("compareCodeOverride");
-      const queryCode = (overrideCodeEl && overrideCodeEl.value.trim()) ? overrideCodeEl.value.trim() : empInfo.cardId;
-      const mRes = matchEmployee(parsed.employees, queryCode, empInfo.name);
-      lastMatchedEmp = mRes ? mRes.emp : null;
-      lastMatchedType = mRes ? mRes.matchType : "";
-
-      currentFilter = "diff";
-      renderResultsUI();
-
-      if (lastMatchedEmp) {
-        const diffCount = lastComparison ? lastComparison.diffDays : 0;
-        setStatus(
-          diffCount === 0
-            ? `Đã đối chiếu xong (${parsed.employees.length} NV trong file). Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
-            : `Tìm thấy ${lastMatchedEmp.name || lastMatchedEmp.code} — phát hiện ${diffCount} ngày có sai lệch.`,
-          diffCount === 0 ? "ok" : "info"
-        );
-      } else {
-        setStatus(`Đã đọc ${parsed.employees.length} nhân viên từ file nhưng chưa khớp tự động mã "${queryCode}". Hãy chọn đúng tên của bạn trong danh sách.`, "error");
-      }
+      applyParsedResult(parsed);
     } catch (err) {
+      setOcrProgress(false);
       setStatus("Lỗi đọc file: " + (err && err.message ? err.message : err), "error");
     }
   }
@@ -1283,6 +1825,98 @@
 
     if (btnExport) btnExport.addEventListener("click", exportComparisonExcel);
 
+    // Cancel OCR button
+    document.getElementById("btnCancelOcr")?.addEventListener("click", async () => {
+      ocrCancelRequested = true;
+      if (activeOcrWorker) {
+        try { await activeOcrWorker.terminate(); } catch (_) {}
+      }
+      setOcrProgress(false);
+    });
+
+    // Image drag-to-crop controls
+    const previewCanvas = document.getElementById("comparePreviewCanvas");
+    const getCanvasNormPt = (e) => {
+      const rect = previewCanvas.getBoundingClientRect();
+      const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+      const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+      };
+    };
+    if (previewCanvas) {
+      const startDrag = (e) => {
+        if (!currentSourceImage) return;
+        e.preventDefault();
+        isDraggingCrop = true;
+        dragStartPt = getCanvasNormPt(e);
+        currentCropRect = { x: dragStartPt.x, y: dragStartPt.y, w: 0, h: 0 };
+      };
+      const moveDrag = (e) => {
+        if (!isDraggingCrop || !dragStartPt) return;
+        e.preventDefault();
+        const pt = getCanvasNormPt(e);
+        currentCropRect = {
+          x: Math.min(dragStartPt.x, pt.x),
+          y: Math.min(dragStartPt.y, pt.y),
+          w: Math.abs(pt.x - dragStartPt.x),
+          h: Math.abs(pt.y - dragStartPt.y)
+        };
+        drawPreviewCanvas();
+      };
+      const endDrag = () => {
+        if (!isDraggingCrop) return;
+        isDraggingCrop = false;
+        dragStartPt = null;
+        if (currentCropRect && (currentCropRect.w < 0.03 || currentCropRect.h < 0.03)) {
+          currentCropRect = null;
+        }
+        drawPreviewCanvas();
+      };
+      previewCanvas.addEventListener("mousedown", startDrag);
+      window.addEventListener("mousemove", moveDrag);
+      window.addEventListener("mouseup", endDrag);
+      previewCanvas.addEventListener("touchstart", startDrag, { passive: false });
+      previewCanvas.addEventListener("touchmove", moveDrag, { passive: false });
+      previewCanvas.addEventListener("touchend", endDrag);
+    }
+
+    document.getElementById("btnOcrRecrop")?.addEventListener("click", () => {
+      if (currentCropRect) runOcrOnCurrentImage(currentCropRect);
+    });
+    document.getElementById("btnOcrResetCrop")?.addEventListener("click", () => {
+      currentCropRect = null;
+      drawPreviewCanvas();
+      runOcrOnCurrentImage(null);
+    });
+    document.getElementById("btnOpenImageZoom")?.addEventListener("click", () => {
+      document.getElementById("compareImageLightbox")?.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseImageLightbox")?.addEventListener("click", () => {
+      document.getElementById("compareImageLightbox")?.classList.add("hidden");
+    });
+    document.getElementById("compareImageLightbox")?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden");
+    });
+
+    // Paste screenshot (Ctrl+V / Cmd+V) directly while modal is open
+    document.addEventListener("paste", (e) => {
+      if (modal.classList.contains("hidden")) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const imgFile = it.getAsFile();
+          if (imgFile) {
+            e.preventDefault();
+            handleFileSelected(imgFile);
+            break;
+          }
+        }
+      }
+    });
+
     modal.addEventListener("click", (e) => {
       const fBtn = e.target.closest("[data-compare-filter]");
       if (fBtn) {
@@ -1317,6 +1951,11 @@
     parsePdfItemsByPage,
     matchEmployee,
     compareEmployeeData,
+    eraseGridLinesFromGray,
+    normalizeOcrCellToken,
+    normalizeOcrRateToken,
+    normalizeOcrDayHeader,
+    buildItemsFromOcrWords,
     openModal
   };
 })(typeof window !== "undefined" ? window : globalThis);
