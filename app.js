@@ -3186,14 +3186,31 @@ function positionMobileOtNoteBar() {
   if (window.visualViewport) {
     const vv = window.visualViewport;
     const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    // Khi bàn phím mở, neo sát trên bàn phím; khi đóng, neo phía trên thanh thực lĩnh mobile
-    bar.style.bottom = `${Math.round(kbHeight > 80 ? kbHeight + 8 : 74)}px`;
+    if (kbHeight > 80) {
+      // Khi bàn phím mở: neo ở ĐỈNH vùng nhìn thấy (tránh bị bàn phím & thanh ^ v ✓ trên iOS Safari che khuất!)
+      bar.style.top = `${Math.max(8, Math.round(vv.offsetTop + 8))}px`;
+      bar.style.bottom = "auto";
+      bar.style.left = `${Math.max(8, Math.round(vv.offsetLeft + 10))}px`;
+      bar.style.right = "auto";
+      bar.style.width = `${Math.max(220, Math.round(vv.width - 20))}px`;
+    } else {
+      // Khi bàn phím đóng: neo gọn phía trên thanh Thực lĩnh mobile
+      bar.style.top = "auto";
+      bar.style.bottom = "74px";
+      bar.style.left = "10px";
+      bar.style.right = "10px";
+      bar.style.width = "auto";
+    }
   } else {
+    bar.style.top = "auto";
     bar.style.bottom = "74px";
+    bar.style.left = "10px";
+    bar.style.right = "10px";
+    bar.style.width = "auto";
   }
 }
 
-function renderOtNotesListModal() {
+function renderOtNotesListModal(preferredDay = null) {
   const title = document.getElementById("modalOtNotesTitle");
   const listEl = document.getElementById("otNotesListContainer");
   const daySel = document.getElementById("otNoteQuickDay");
@@ -3205,9 +3222,11 @@ function renderOtNotesListModal() {
   if (daySel) {
     const prevVal = daySel.value;
     const todayNow = new Date();
-    const defaultDay = (todayNow.getFullYear() === currentYear && (todayNow.getMonth() + 1) === currentMonth)
-      ? String(todayNow.getDate())
-      : (prevVal && parseInt(prevVal, 10) <= totalDays ? prevVal : "1");
+    const defaultDay = (preferredDay && parseInt(preferredDay, 10) >= 1 && parseInt(preferredDay, 10) <= totalDays)
+      ? String(parseInt(preferredDay, 10))
+      : ((todayNow.getFullYear() === currentYear && (todayNow.getMonth() + 1) === currentMonth)
+          ? String(todayNow.getDate())
+          : (prevVal && parseInt(prevVal, 10) <= totalDays ? prevVal : "1"));
     daySel.innerHTML = Array.from({ length: totalDays }, (_, i) => {
       const d = i + 1;
       const isSun = new Date(currentYear, currentMonth - 1, d).getDay() === 0;
@@ -3249,12 +3268,12 @@ function renderOtNotesListModal() {
   `).join("");
 }
 
-function openOtNotesListModal() {
+function openOtNotesListModal(preferredDay = null) {
   hideOtNoteTooltip();
   hideOtNoteFocusPill();
   const modal = document.getElementById("modalOtNotesList");
   if (!modal) return;
-  renderOtNotesListModal();
+  renderOtNotesListModal(preferredDay);
   modal.classList.remove("hidden");
 }
 
@@ -3312,6 +3331,32 @@ function hideOtNoteTooltip() {
   document.getElementById("otNoteTooltip")?.classList.add("hidden");
 }
 
+function showMobileDayNoteBar(day, fieldLabel, inputEl) {
+  if (!day || activeOtNoteTarget) return;
+  clearTimeout(otNoteHidePillTimer);
+  document.getElementById("otNoteFocusPill")?.classList.add("hidden");
+  const bar = document.getElementById("otNoteMobileBar");
+  const barTitle = document.getElementById("otNoteMobileBarTitle");
+  const barPrev = document.getElementById("otNoteMobileBarPreview");
+  const barBtnTxt = document.getElementById("btnOtNoteMobileOpenText");
+  if (!bar) return;
+
+  const dayNotes = OT_NOTE_FIELDS
+    .map(f => ({ field: f, txt: getOtCellNote(day, f) }))
+    .filter(x => Boolean(x.txt));
+  focusedOtInputTarget = { day, field: null, td: null, input: inputEl, openDayList: true };
+
+  if (barTitle) barTitle.textContent = `Ngày ${day}/${currentMonth} · ${fieldLabel}`;
+  if (barPrev) {
+    barPrev.textContent = dayNotes.length > 0
+      ? `Có ${dayNotes.length} ghi chú OT: ${dayNotes[0].txt}`
+      : "Bấm nút bên phải để thêm ghi chú OT ngày này";
+  }
+  if (barBtnTxt) barBtnTxt.textContent = dayNotes.length > 0 ? "Xem ghi chú" : "+ Ghi chú";
+  bar.classList.remove("hidden");
+  positionMobileOtNoteBar();
+}
+
 function showOtNoteFocusPill(inputEl, td) {
   if (!inputEl || !td || activeOtNoteTarget) return;
   clearTimeout(otNoteHidePillTimer);
@@ -3319,9 +3364,9 @@ function showOtNoteFocusPill(inputEl, td) {
   const field = td.getAttribute("data-ot-field");
   const existingNote = getOtCellNote(day, field);
   const hasNote = Boolean(existingNote);
-  focusedOtInputTarget = { day, field, td, input: inputEl };
+  focusedOtInputTarget = { day, field, td, input: inputEl, openDayList: false };
 
-  // Trên điện thoại (< 768px): hiện thanh hành động cố định lớn, đọc luôn nội dung ghi chú, KHÔNG mất khi bàn phím mở
+  // Trên điện thoại (< 768px): hiện thanh hành động cố định lớn, neo ở ĐỈNH màn hình khi bàn phím mở
   if (window.innerWidth < 768) {
     document.getElementById("otNoteFocusPill")?.classList.add("hidden");
     const bar = document.getElementById("otNoteMobileBar");
@@ -3460,13 +3505,23 @@ function setupOtNoteInteractions() {
     hideOtNoteTooltip();
   });
 
-  // Khi bấm vào ô OT -> hiện thanh ghi chú (mobile) hoặc nút nổi (desktop)
+  // Khi bấm vào BẤT KỲ ô nào trong bảng (cả OT lẫn giờ công Chuẩn/Thực tế):
+  // - Trên mobile (< 768px): LUÔN giữ thanh ghi chú hiển thị trên đỉnh vùng nhìn thấy khi bàn phím mở
+  // - Trên desktop (>= 768px): chỉ hiện nút nổi trên ô OT như Google Sheets
   tbody.addEventListener("focusin", (e) => {
     const inp = e.target.closest("input[data-field]");
     if (!inp) return;
     const td = inp.closest("td.ot-note-cell");
-    if (td) showOtNoteFocusPill(inp, td);
-    else hideOtNoteFocusPill();
+    if (td) {
+      showOtNoteFocusPill(inp, td);
+    } else if (window.innerWidth < 768) {
+      const day = inp.getAttribute("data-day");
+      const field = inp.getAttribute("data-field");
+      const lbl = field === "actual" ? "Thực tế (100%)" : (field === "std" ? "Công chuẩn" : "Giờ công");
+      showMobileDayNoteBar(day, lbl, inp);
+    } else {
+      hideOtNoteFocusPill();
+    }
   });
   tbody.addEventListener("focusout", () => {
     clearTimeout(otNoteHidePillTimer);
@@ -3501,7 +3556,11 @@ function setupOtNoteInteractions() {
       clearTimeout(otNoteHidePillTimer);
       if (focusedOtInputTarget) {
         const snap = focusedOtInputTarget;
-        openOtNoteEditor(snap.day, snap.field, snap.td);
+        if (snap.openDayList || !snap.field) {
+          openOtNotesListModal(snap.day);
+        } else {
+          openOtNoteEditor(snap.day, snap.field, snap.td);
+        }
       }
     };
     btnMobileOpen.addEventListener("pointerdown", (e) => { e.preventDefault(); clearTimeout(otNoteHidePillTimer); });
@@ -3530,7 +3589,7 @@ function setupOtNoteInteractions() {
   const quickText = document.getElementById("otNoteQuickText");
   const listContainer = document.getElementById("otNotesListContainer");
 
-  if (btnOpenList) btnOpenList.addEventListener("click", openOtNotesListModal);
+  if (btnOpenList) btnOpenList.addEventListener("click", () => openOtNotesListModal());
   if (btnCloseList) btnCloseList.addEventListener("click", closeOtNotesListModal);
   if (btnCloseListFooter) btnCloseListFooter.addEventListener("click", closeOtNotesListModal);
   if (modalList) {

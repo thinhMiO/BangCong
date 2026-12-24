@@ -2026,9 +2026,9 @@
     <span id="otNoteFocusPillText">Ghi chú</span>
   </button>
 
-  <!-- MOBILE OT NOTE QUICK ACTION BAR (DOCKED, KEYBOARD-SAFE, NEVER VANISHES ON SCROLL) -->
+  <!-- MOBILE OT NOTE QUICK ACTION BAR (DOCKED, TOP-SAFE ABOVE iOS KEYBOARD & ACCESSORY BAR) -->
   <div id="otNoteMobileBar"
-    class="hidden md:hidden fixed left-2.5 right-2.5 z-40 bg-[#0F172A] text-white rounded-xl shadow-lg border border-slate-700/80 px-3 py-2 flex items-center gap-2 no-print"
+    class="hidden md:hidden fixed left-2.5 right-2.5 z-[60] bg-[#0F172A]/95 backdrop-blur-sm text-white rounded-xl shadow-xl border border-slate-700/80 px-3 py-2 flex items-center gap-2 no-print"
     style="bottom: 74px;">
     <div class="min-w-0 flex-1">
       <div id="otNoteMobileBarTitle" class="text-[11px] font-semibold text-white truncate">Ngày 1 · OT</div>
@@ -2045,9 +2045,9 @@
   </div>
 
   <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: EDITOR POPOVER (KEYBOARD-SAFE ON MOBILE) -->
-  <div id="otNoteBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 sm:bg-transparent no-print"></div>
+  <div id="otNoteBackdrop" class="hidden fixed inset-0 z-[65] bg-slate-900/35 sm:bg-transparent no-print"></div>
   <div id="otNoteEditorPopover"
-    class="hidden fixed z-50 w-[min(360px,calc(100vw-20px))] max-h-[calc(100dvh-24px)] overflow-y-auto bg-white border border-[#CBD5E1] rounded-xl shadow-lg no-print">
+    class="hidden fixed z-[70] w-[min(360px,calc(100vw-20px))] max-h-[calc(100dvh-24px)] overflow-y-auto bg-white border border-[#CBD5E1] rounded-xl shadow-lg no-print">
     <div class="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2">
       <div class="min-w-0">
         <div id="otNoteEditorTitle" class="font-semibold text-sm sm:text-xs text-[#0F172A] truncate">Ghi chú tăng ca</div>
@@ -2143,7 +2143,7 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
-  <script src="app.js?v=20261224_no_mobile_zoom"></script>
+  <script src="app.js?v=20261224_ios_note_bar"></script>
 </body>
 
 </html>
