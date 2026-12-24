@@ -3033,7 +3033,7 @@ function renderUnifiedTable() {
           <button type="button" onclick="setDayShift(${day}, 'day')" class="shift-btn ${shift === 'day' ? 'shift-day-active' : ''}" title="Ca Ngày (8h + 3h OT)"><i class="fa-regular fa-sun"></i></button>
           <button type="button" onclick="setDayShift(${day}, 'night')" class="shift-btn ${shift === 'night' ? 'shift-night-active' : ''}" title="Ca Đêm (2h + 6h đêm + OT)"><i class="fa-regular fa-moon"></i></button>
           <button type="button" onclick="setDayShift(${day}, 'off')" class="shift-btn ${shift === 'off' ? 'shift-off-active' : ''}" title="Nghỉ thường (Xóa giờ)"><i class="fa-solid fa-minus text-[9px]"></i></button>
-          <select onchange="setDayShift(${day}, this.value)" class="h-[26px] md:h-[26px] min-h-[26px] max-w-[116px] text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-md px-1.5 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
+          <select onchange="setDayShift(${day}, this.value)" class="compact-cell-select h-[26px] md:h-[26px] min-h-[26px] max-w-[116px] text-[11px] font-medium border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-md px-1.5 bg-white text-[#475569] cursor-pointer outline-none focus:border-[#1D4ED8]" title="Chọn loại nghỉ / chế độ">
             <option value="" disabled ${!isSpecialLeave && !isHolidayWork ? 'selected' : ''}>${shift === 'day' ? 'Ca ngày' : (shift === 'night' ? 'Ca đêm' : 'Nghỉ/Phép')}</option>
             <optgroup label="Ngày Lễ">
               <option value="L" ${!isHolidayWork && !isHolidayReplaced && (shiftUpper === 'L' || rawAct === 'L') ? 'selected' : ''}>L - Nghỉ lễ (hưởng 100%)</option>

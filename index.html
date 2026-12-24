@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -65,19 +65,23 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Prevent Safari/iOS zoom on mobile form inputs while keeping compact timesheet cells */
+    /* Prevent Safari/iOS/WebView auto-zoom on mobile input focus while keeping table cells crisp */
     @media (max-width: 767px) {
       input:not(.table-input):not(.compact-cell-input),
-      select:not(.table-input),
+      select:not(.table-input):not(.compact-cell-select),
       textarea {
         font-size: 16px !important;
       }
       .table-input {
-        font-size: 12px !important;
-        padding: 4px 2px !important;
+        font-size: 13px !important;
+        padding: 4px 1px !important;
       }
       .compact-cell-input {
-        font-size: 13px !important;
+        font-size: 14px !important;
+      }
+      .compact-cell-select {
+        font-size: 12px !important;
+        height: 32px !important;
       }
     }
 
@@ -2139,7 +2143,7 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
-  <script src="app.js?v=20261224_mobile_ot_notes"></script>
+  <script src="app.js?v=20261224_no_mobile_zoom"></script>
 </body>
 
 </html>
