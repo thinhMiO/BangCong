@@ -73,6 +73,8 @@
   let currentCropRect = null; // normalized { x, y, w, h } in [0..1]
   let isDraggingCrop = false;
   let dragStartPt = null;
+  let previewZoom = 1; // 1 = fit width, 1.5, 2.5
+  let previewMode = "crop"; // "crop" | "pan"
 
   function esc(val) {
     return String(val === undefined || val === null ? "" : val)
@@ -524,6 +526,8 @@
     let lastCodeColX = null;
     let lastNameColX = null;
     let lastSpacing = isOcrMode ? 48 : 22;
+    let diagBestRun = 0;
+    let diagRateLines = 0;
 
     for (const pageItems of pagesItems) {
       totalItems += (pageItems || []).length;
@@ -537,33 +541,39 @@
       let spacing = lastSpacing;
       let currentEmp = null;
 
-      // Helper to extract an ascending day header run (>= 5 days) from a line
+      // Helper to extract longest strictly increasing day header run (handles skipped OCR days & stray digits)
       const extractDayRun = (lineObj) => {
         const dayCandidates = lineObj.items
           .map(it => ({ day: parseDayHeaderToken(isOcrMode ? normalizeOcrDayHeader(it.str) : it.str), cx: it.cx, x: it.x }))
-          .filter(x => x.day !== null);
+          .filter(x => x.day !== null)
+          .sort((a, b) => a.cx - b.cx);
         if (dayCandidates.length < 5) return null;
-        let bestRun = [];
-        let curRun = [];
-        for (const dc of dayCandidates) {
-          if (!curRun.length) curRun.push(dc);
-          else {
-            const prev = curRun[curRun.length - 1];
-            if (dc.day > prev.day && dc.day - prev.day <= 3 && dc.cx > prev.cx) curRun.push(dc);
-            else if (dc.day === 1) {
-              if (curRun.length > bestRun.length) bestRun = curRun;
-              curRun = [dc];
+
+        const n = dayCandidates.length;
+        const dp = new Array(n).fill(1);
+        const prevIdx = new Array(n).fill(-1);
+        let bestEnd = 0;
+
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < i; j++) {
+            const dStep = dayCandidates[i].day - dayCandidates[j].day;
+            const xDiff = dayCandidates[i].cx - dayCandidates[j].cx;
+            if (dStep >= 1 && dStep <= 6 && xDiff > 4 && dp[j] + 1 > dp[i]) {
+              dp[i] = dp[j] + 1;
+              prevIdx[i] = j;
             }
           }
+          if (dp[i] > dp[bestEnd]) bestEnd = i;
         }
-        if (curRun.length > bestRun.length) bestRun = curRun;
-        return bestRun.length >= 5 ? bestRun : null;
+        if (dp[bestEnd] < 5) return null;
+
+        const run = [];
+        for (let k = bestEnd; k !== -1; k = prevIdx[k]) run.push(dayCandidates[k]);
+        run.reverse();
+        return run;
       };
 
       const applyHeaderRun = (bestRun, liIdx) => {
-        colMap = bestRun;
-        minDayX = bestRun[0].cx;
-        maxDayX = bestRun[bestRun.length - 1].cx;
         const diffs = [];
         for (let i = 1; i < bestRun.length; i++) {
           const step = bestRun[i].day - bestRun[i - 1].day;
@@ -573,6 +583,34 @@
           diffs.sort((a, b) => a - b);
           spacing = diffs[Math.floor(diffs.length / 2)] || (isOcrMode ? 48 : 22);
         }
+
+        // Fill missing intermediate day columns if OCR skipped a column number (e.g. 05, 07 -> interpolate 06)
+        const expanded = [];
+        for (let i = 0; i < bestRun.length; i++) {
+          expanded.push(bestRun[i]);
+          if (i + 1 < bestRun.length) {
+            const gap = bestRun[i + 1].day - bestRun[i].day;
+            if (gap > 1 && gap <= 6) {
+              for (let d = bestRun[i].day + 1; d < bestRun[i + 1].day; d++) {
+                const ratio = (d - bestRun[i].day) / gap;
+                const cx = bestRun[i].cx + (bestRun[i + 1].cx - bestRun[i].cx) * ratio;
+                expanded.push({ day: d, cx, x: cx - spacing * 0.25 });
+              }
+            }
+          }
+        }
+        // Back-fill leading days (e.g. if OCR missed "01", estimate its X position!)
+        if (expanded[0].day > 1 && expanded[0].day <= 6) {
+          const first = expanded[0];
+          for (let d = first.day - 1; d >= 1; d--) {
+            const cx = first.cx - (first.day - d) * spacing;
+            expanded.unshift({ day: d, cx, x: cx - spacing * 0.25 });
+          }
+        }
+
+        colMap = expanded;
+        minDayX = expanded[0].cx;
+        maxDayX = expanded[expanded.length - 1].cx;
         codeColX = null;
         nameColX = null;
         for (let hi = Math.max(0, liIdx - 2); hi <= Math.min(lines.length - 1, liIdx + 2); hi++) {
@@ -687,6 +725,10 @@
         blockRows = [];
       };
 
+      // Track diagnostics when 0 employees match
+      const diagRunLen = colMap ? colMap.length : 0;
+      if (diagRunLen > diagBestRun) diagBestRun = diagRunLen;
+
       for (let li = 0; li < lines.length; li++) {
         const line = lines[li];
         // 1. Detect day header line (>= 5 ascending days 01..31)
@@ -694,6 +736,7 @@
         if (bestRun) {
           flushBlock();
           applyHeaderRun(bestRun, li);
+          if (colMap.length > diagBestRun) diagBestRun = colMap.length;
           continue;
         }
 
@@ -719,13 +762,17 @@
           }
           continue;
         }
+        diagRateLines++;
         if (rateItem) {
           rateColX = rateItem.cx;
           lastRateColX = rateColX;
         }
 
-        // Start a fresh employee block when hitting 100% after already having rows
-        if (rateVal === 100 && blockRows.some(b => b.rate !== null)) {
+        // Start a fresh employee block whenever rate is non-increasing (100%<130%<...<390% within 1 employee!)
+        // This still splits consecutive employees cleanly even if OCR missed the "100%" row label!
+        const ratedRows = blockRows.filter(b => b.rate !== null);
+        const lastRate = ratedRows.length ? ratedRows[ratedRows.length - 1].rate : null;
+        if (lastRate !== null && (rateVal === 100 || rateVal <= lastRate)) {
           flushBlock();
         }
         blockRows.push({ rate: rateVal, items: line.items });
@@ -735,6 +782,24 @@
 
     const employees = Object.values(empMap).filter(e => e.code || Object.keys(e.days).length > 0);
     const daysList = Array.from(daysSeen).sort((a, b) => a - b);
+    // Count diagnostic signals to give actionable feedback if 0 employees matched
+    let diagDayHeaderCount = 0;
+    let diagRateCount = 0;
+    let diagCodeCount = 0;
+    if (!employees.length) {
+      for (const pageItems of pagesItems) {
+        for (const it of (pageItems || [])) {
+          const s = String(it && it.str || "").trim();
+          if (parseRateToken(isOcrMode ? normalizeOcrRateToken(s) : s, false) !== null) diagRateCount++;
+          if (/^\d{6,12}$/.test(s)) diagCodeCount++;
+        }
+        const dbgLines = groupPdfItemsIntoLines(pageItems || [], yTol);
+        for (const dl of dbgLines) {
+          const cands = dl.items.map(it => parseDayHeaderToken(isOcrMode ? normalizeOcrDayHeader(it.str) : it.str)).filter(d => d !== null);
+          if (cands.length >= 5) diagDayHeaderCount = Math.max(diagDayHeaderCount, cands.length);
+        }
+      }
+    }
     return {
       sourceType: "pdf",
       fileName,
@@ -743,6 +808,7 @@
       daysList,
       minDay: daysList.length ? daysList[0] : 0,
       maxDay: daysList.length ? daysList[daysList.length - 1] : 0,
+      diag: { dayHeaders: diagDayHeaderCount, bestRun: diagBestRun, rateLines: diagRateLines, rates: diagRateCount, codes: diagCodeCount },
       employees
     };
   }
@@ -784,15 +850,20 @@
   function normalizeOcrRateToken(raw) {
     let s = cleanOcrBorderChars(raw).replace(/[°º]/g, "").replace(/\s+/g, "");
     if (!s) return "";
-    // Fix O/o -> 0 and I/l -> 1 when followed by "%"
+    // Fix O/o -> 0 and I/l -> 1 when followed by "%" (or OCR "%" misread like "100%" -> "100%", "10096" -> "100%")
     if (s.includes("%")) {
       s = s.replace(/[Oo]/g, "0").replace(/[Il\|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+    } else {
+      const mBadPct = s.match(/^([123][013579]0)(?:96|9|8|\/|o|O|\*)$/);
+      if (mBadPct && RATE_TO_FIELD[parseInt(mBadPct[1], 10)]) {
+        return `${mBadPct[1]}%`;
+      }
     }
     return s;
   }
 
   function normalizeOcrDayHeader(raw) {
-    let s = cleanOcrBorderChars(raw).replace(/\s+/g, "");
+    let s = cleanOcrBorderChars(raw).replace(/[.,:;]+$/g, "").replace(/\s+/g, "");
     if (!s || s.length > 4) return "";
     if (/^[0-9OoIl]{1,2}$/.test(s)) {
       return s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
@@ -897,16 +968,84 @@
     return erased;
   }
 
+  // Split very wide horizontal timesheet images into overlapping strips so each strip can upscale 2.5-3.2x!
+  function computeWideImageTiles(width, height) {
+    if (!width || !height) return [];
+    const aspect = width / height;
+    if (aspect < 1.9 || width < 1100) {
+      return [{ sx: 0, sy: 0, sw: width, sh: height }];
+    }
+    const numCols = Math.min(4, Math.max(2, Math.ceil(aspect / 1.45)));
+    const baseW = width / numCols;
+    const overlap = Math.round(baseW * 0.14);
+    const tiles = [];
+    for (let i = 0; i < numCols; i++) {
+      const sx = Math.max(0, Math.floor(i * baseW - (i === 0 ? 0 : overlap)));
+      const ex = Math.min(width, Math.ceil((i + 1) * baseW + (i === numCols - 1 ? 0 : overlap)));
+      tiles.push({ sx, sy: 0, sw: Math.max(1, ex - sx), sh: height });
+    }
+    return tiles;
+  }
+
+  // Merge words from overlapping tiles back into unified virtual coordinates & deduplicate overlaps
+  function mergeTileOcrWords(tileResults, virtualScale = 2.0) {
+    const all = [];
+    for (const tr of tileResults || []) {
+      const s = tr.scale || 1;
+      const ox = tr.sx || 0;
+      const oy = tr.sy || 0;
+      for (const w of tr.words || []) {
+        if (!w || !w.bbox) continue;
+        const txt = cleanOcrBorderChars(w.text);
+        if (!txt) continue;
+        const x0 = (ox + w.bbox.x0 / s) * virtualScale;
+        const y0 = (oy + w.bbox.y0 / s) * virtualScale;
+        const x1 = (ox + w.bbox.x1 / s) * virtualScale;
+        const y1 = (oy + w.bbox.y1 / s) * virtualScale;
+        all.push({
+          text: txt,
+          confidence: typeof w.confidence === "number" ? w.confidence : 50,
+          bbox: { x0, y0, x1, y1 },
+          cx: (x0 + x1) / 2,
+          cy: (y0 + y1) / 2,
+          w: Math.max(1, x1 - x0),
+          h: Math.max(1, y1 - y0)
+        });
+      }
+    }
+    // Sort higher confidence first so deduplication keeps the cleaner read in overlap zones
+    all.sort((a, b) => b.confidence - a.confidence);
+    const kept = [];
+    for (const cur of all) {
+      const curNorm = cur.text.toUpperCase();
+      let isDup = false;
+      for (const k of kept) {
+        if (k.text.toUpperCase() !== curNorm) continue;
+        const tolX = Math.max(10, Math.min(k.w, cur.w) * 0.7);
+        const tolY = Math.max(6, Math.min(k.h, cur.h) * 0.65);
+        if (Math.abs(k.cx - cur.cx) <= tolX && Math.abs(k.cy - cur.cy) <= tolY) {
+          isDup = true;
+          break;
+        }
+      }
+      if (!isDup) kept.push(cur);
+    }
+    return kept;
+  }
+
   function preprocessCanvasForOcr(srcCanvas) {
     const srcW = srcCanvas.width;
     const srcH = srcCanvas.height;
-    if (!srcW || !srcH) return srcCanvas;
+    if (!srcW || !srcH) return { canvas: srcCanvas, scale: 1 };
 
-    // Upscale small screenshots for crisp digit recognition while staying safe for mobile RAM
+    // Upscale small screenshots / strips cleanly while staying safe for mobile RAM
     const maxSide = 3600;
     const maxPixels = 11000000;
     const longSide = Math.max(srcW, srcH);
-    let scale = longSide < 2400 ? Math.min(2.6, 2800 / longSide) : 1;
+    const shortSide = Math.min(srcW, srcH);
+    const targetLong = shortSide < 350 ? 3200 : 2800;
+    const maxScale = shortSide < 350 ? 3.5 : 3.2;
+    let scale = longSide < targetLong ? Math.min(maxScale, targetLong / longSide) : 1;
     if (longSide * scale > maxSide) scale = maxSide / longSide;
     if (srcW * srcH * scale * scale > maxPixels) {
       scale = Math.sqrt(maxPixels / (srcW * srcH));
@@ -968,7 +1107,7 @@
       data[i + 3] = 255;
     }
     ctx.putImageData(imgData, 0, 0);
-    return out;
+    return { canvas: out, scale };
   }
 
   function extractWordsFromTesseractResult(res) {
@@ -1086,21 +1225,47 @@
     activeOcrWorker = worker;
 
     try {
+      // PSM 6 on upscaled horizontal tiles captures far more table cells/digits than PSM 11
       await worker.setParameters({
         tessedit_pageseg_mode: "6",
         preserve_interword_spaces: "1"
       });
-      for (let i = 0; i < canvases.length; i++) {
-        if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
-        if (onProgress && canvases.length > 1) {
-          onProgress(15 + Math.round((i / canvases.length) * 75), `Đang đọc trang ${i + 1}/${canvases.length}...`);
+      const virtualScale = 2.0;
+      let totalTasks = 0;
+      const canvasTiles = canvases.map(c => {
+        const ts = computeWideImageTiles(c.width, c.height);
+        totalTasks += ts.length;
+        return { canvas: c, tiles: ts };
+      });
+      let doneTasks = 0;
+
+      for (let i = 0; i < canvasTiles.length; i++) {
+        const { canvas: srcC, tiles } = canvasTiles[i];
+        const tileResults = [];
+        for (let t = 0; t < tiles.length; t++) {
+          if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
+          const tile = tiles[t];
+          if (onProgress) {
+            const pctBase = 15 + Math.round((doneTasks / Math.max(1, totalTasks)) * 75);
+            const tileNote = tiles.length > 1 ? ` (dải ${t + 1}/${tiles.length} cho ảnh ngang lớn)` : "";
+            onProgress(pctBase, `Đang đọc trang ${i + 1}/${canvasTiles.length}${tileNote}...`);
+          }
+          const sub = document.createElement("canvas");
+          sub.width = tile.sw;
+          sub.height = tile.sh;
+          sub.getContext("2d").drawImage(srcC, tile.sx, tile.sy, tile.sw, tile.sh, 0, 0, tile.sw, tile.sh);
+          const { canvas: prepped, scale } = preprocessCanvasForOcr(sub);
+          // Tesseract.js v5+ disables blocks/words output unless explicitly requested via 3rd arg
+          const res = await worker.recognize(prepped, {}, { blocks: true, text: true });
+          if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
+          const words = extractWordsFromTesseractResult(res);
+          tileResults.push({ words, sx: tile.sx, sy: tile.sy, scale });
+          doneTasks++;
         }
-        const prepped = preprocessCanvasForOcr(canvases[i]);
-        // Tesseract.js v5+ disables blocks/words output unless explicitly requested via 3rd arg
-        const res = await worker.recognize(prepped, {}, { blocks: true, text: true });
-        if (ocrCancelRequested) throw new Error("Đã hủy đọc ảnh OCR.");
-        const words = extractWordsFromTesseractResult(res);
-        const { items, yTol } = buildItemsFromOcrWords(words, prepped.height);
+        const mergedWords = tiles.length > 1
+          ? mergeTileOcrWords(tileResults, virtualScale)
+          : mergeTileOcrWords(tileResults, virtualScale);
+        const { items, yTol } = buildItemsFromOcrWords(mergedWords, srcC.height * virtualScale);
         pagesItems.push(items);
         if (yTol > maxYTol) maxYTol = yTol;
       }
@@ -1139,16 +1304,41 @@
     return c;
   }
 
+  function updatePreviewToolbarUI() {
+    document.querySelectorAll("[data-preview-zoom]").forEach(btn => {
+      const z = parseFloat(btn.getAttribute("data-preview-zoom"));
+      const active = Math.abs(z - previewZoom) < 0.05;
+      btn.className = `min-h-[30px] px-2 py-1 rounded text-[11px] font-semibold transition ${active ? "bg-[#0F172A] text-white" : "bg-white text-[#475569] hover:bg-[#F1F5F9] border border-[#CBD5E1]"}`;
+    });
+    document.querySelectorAll("[data-preview-mode]").forEach(btn => {
+      const m = btn.getAttribute("data-preview-mode");
+      const active = m === previewMode;
+      btn.className = `min-h-[30px] px-2.5 py-1 rounded text-[11px] font-semibold transition inline-flex items-center gap-1 ${active ? "bg-[#1D4ED8] text-white" : "bg-white text-[#475569] hover:bg-[#F1F5F9] border border-[#CBD5E1]"}`;
+    });
+    const canvas = document.getElementById("comparePreviewCanvas");
+    if (canvas) {
+      if (previewMode === "pan") {
+        canvas.classList.remove("touch-none", "cursor-crosshair");
+        canvas.classList.add("cursor-grab");
+      } else {
+        canvas.classList.add("touch-none", "cursor-crosshair");
+        canvas.classList.remove("cursor-grab");
+      }
+    }
+  }
+
   function drawPreviewCanvas() {
     const canvas = document.getElementById("comparePreviewCanvas");
     const btnRecrop = document.getElementById("btnOcrRecrop");
     if (!canvas || !currentSourceImage) return;
     const natW = currentSourceImage.naturalWidth || currentSourceImage.width;
     const natH = currentSourceImage.naturalHeight || currentSourceImage.height;
-    const maxDisplayW = 900;
-    const scale = natW > maxDisplayW ? maxDisplayW / natW : 1;
+    const maxInternalW = previewZoom > 1 ? Math.min(2400, natW) : Math.min(1200, natW);
+    const scale = natW > maxInternalW ? maxInternalW / natW : 1;
     canvas.width = Math.max(1, Math.round(natW * scale));
     canvas.height = Math.max(1, Math.round(natH * scale));
+    canvas.style.width = previewZoom > 1 ? `${Math.round(previewZoom * 100)}%` : "100%";
+    canvas.style.maxWidth = previewZoom > 1 ? "none" : "100%";
     const ctx = canvas.getContext("2d");
     ctx.drawImage(currentSourceImage, 0, 0, canvas.width, canvas.height);
 
@@ -1163,12 +1353,13 @@
       ctx.fillRect(0, ry, rx, rh);
       ctx.fillRect(rx + rw, ry, canvas.width - (rx + rw), rh);
       ctx.strokeStyle = "#1D4ED8";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = Math.max(2.5, canvas.width / 450);
       ctx.strokeRect(rx, ry, rw, rh);
       btnRecrop?.removeAttribute("disabled");
     } else {
       btnRecrop?.setAttribute("disabled", "disabled");
     }
+    updatePreviewToolbarUI();
   }
 
   function showImagePreview(img, url, fileName) {
@@ -1179,6 +1370,11 @@
     currentSourceImageUrl = url;
     currentSourceImageName = fileName || "anh-bang-cong.png";
     currentCropRect = null;
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const isWide = natH > 0 && (natW / natH) >= 2.0;
+    previewZoom = isWide ? 1.5 : 1;
+    previewMode = isWide ? "pan" : "crop";
     document.getElementById("compareImagePreviewWrap")?.classList.remove("hidden");
     const zoomImg = document.getElementById("compareLightboxImg");
     if (zoomImg) zoomImg.src = url;
@@ -1622,11 +1818,12 @@
   function applyParsedResult(parsed) {
     if (!parsed.employees || !parsed.employees.length) {
       document.getElementById("compareResultSection")?.classList.add("hidden");
+      const diag = parsed.diag || {};
       const tokenInfo = (parsed.totalItems !== undefined && (parsed.sourceType === "image" || parsed.sourceType === "pdf_ocr"))
-        ? ` (Đọc được ${parsed.totalItems} mục chữ/số từ ảnh.)`
+        ? ` (Mục: ${parsed.totalItems} · chuỗi ngày: ${diag.bestRun || 0}/${diag.dayHeaders || 0} · dòng % khớp: ${diag.rateLines || 0}/${diag.rates || 0} · mã NV 6+ số: ${diag.codes || 0}.)`
         : "";
       const extraHint = (parsed.sourceType === "image" || parsed.sourceType === "pdf_ocr")
-        ? " Mẹo: kéo khung cắt trên ảnh để khoanh gọn dòng tiêu đề ngày (01..31) và đúng khối 8 dòng nhân viên của bạn, rồi bấm “Đọc lại vùng đã chọn”."
+        ? " Mẹo: bấm “Cắt vùng”, kéo khoanh đúng phần bên trái + cột ngày (bỏ bớt cột #N/A thừa bên phải), rồi bấm “Đọc lại vùng đã chọn”."
         : "";
       setStatus("Không nhận diện được bảng chấm công trong file. Hãy kiểm tra file có các cột ngày (01..31) và các dòng tỷ lệ 100%–390%." + tokenInfo + extraHint, "error");
       return;
@@ -1847,7 +2044,7 @@
     };
     if (previewCanvas) {
       const startDrag = (e) => {
-        if (!currentSourceImage) return;
+        if (!currentSourceImage || previewMode !== "crop") return;
         e.preventDefault();
         isDraggingCrop = true;
         dragStartPt = getCanvasNormPt(e);
@@ -1881,6 +2078,19 @@
       previewCanvas.addEventListener("touchmove", moveDrag, { passive: false });
       previewCanvas.addEventListener("touchend", endDrag);
     }
+
+    document.querySelectorAll("[data-preview-zoom]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        previewZoom = parseFloat(btn.getAttribute("data-preview-zoom")) || 1;
+        drawPreviewCanvas();
+      });
+    });
+    document.querySelectorAll("[data-preview-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        previewMode = btn.getAttribute("data-preview-mode") || "crop";
+        updatePreviewToolbarUI();
+      });
+    });
 
     document.getElementById("btnOcrRecrop")?.addEventListener("click", () => {
       if (currentCropRect) runOcrOnCurrentImage(currentCropRect);
@@ -1952,6 +2162,8 @@
     matchEmployee,
     compareEmployeeData,
     eraseGridLinesFromGray,
+    computeWideImageTiles,
+    mergeTileOcrWords,
     normalizeOcrCellToken,
     normalizeOcrRateToken,
     normalizeOcrDayHeader,
