@@ -757,10 +757,12 @@
                 <h2 class="text-sm font-semibold text-[#0F172A]">Bảng chấm công chi tiết</h2>
                 <p class="text-[11px] text-[#64748B]">Tự động điền giờ theo ca · Nhấp phải hoặc chọn ô giờ tăng ca để thêm ghi chú ẩn</p>
               </div>
-              <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#64748B] no-print">
+              <button type="button" id="btnOpenOtNotesList"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[11px] font-semibold text-[#334155] transition cursor-pointer no-print shrink-0"
+                title="Xem, thêm, sửa, xóa tất cả ghi chú tăng ca trong tháng">
                 <span class="inline-block w-0 h-0 border-t-[7px] border-t-[#1E293B] border-l-[7px] border-l-transparent"></span>
-                Có ghi chú OT
-              </span>
+                <span id="otNotesHeaderBtnText">Ghi chú OT</span>
+              </button>
             </div>
             <!-- OT SUMMARY STRIP (RESPONSIVE MOBILE & DESKTOP, NO HOVER NEEDED) -->
             <div id="otToTodayBox" class="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
@@ -2013,39 +2015,114 @@
     </div>
   </div>
 
-  <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: FOCUS ACTION PILL (MOBILE & DESKTOP) -->
+  <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: DESKTOP FOCUS ACTION PILL -->
   <button type="button" id="otNoteFocusPill"
-    class="hidden fixed z-40 px-2 py-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-medium shadow-md inline-flex items-center gap-1.5 transition no-print">
+    class="hidden fixed z-40 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-medium shadow-md inline-flex items-center gap-1.5 transition no-print">
     <i class="fa-regular fa-note-sticky text-[10px]"></i>
     <span id="otNoteFocusPillText">Ghi chú</span>
   </button>
 
-  <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: EDITOR POPOVER -->
-  <div id="otNoteBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/25 sm:bg-transparent no-print"></div>
+  <!-- MOBILE OT NOTE QUICK ACTION BAR (DOCKED, KEYBOARD-SAFE, NEVER VANISHES ON SCROLL) -->
+  <div id="otNoteMobileBar"
+    class="hidden md:hidden fixed left-2.5 right-2.5 z-40 bg-[#0F172A] text-white rounded-xl shadow-lg border border-slate-700/80 px-3 py-2 flex items-center gap-2 no-print"
+    style="bottom: 74px;">
+    <div class="min-w-0 flex-1">
+      <div id="otNoteMobileBarTitle" class="text-[11px] font-semibold text-white truncate">Ngày 1 · OT</div>
+      <div id="otNoteMobileBarPreview" class="text-[11px] text-slate-300 truncate">Chưa có ghi chú</div>
+    </div>
+    <button type="button" id="btnOtNoteMobileOpen"
+      class="shrink-0 min-h-[38px] px-3 py-1.5 rounded-lg bg-white text-[#0F172A] active:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+      <i class="fa-regular fa-note-sticky text-[11px]"></i>
+      <span id="btnOtNoteMobileOpenText">+ Ghi chú</span>
+    </button>
+    <button type="button" id="btnOtNoteMobileDismiss"
+      class="shrink-0 w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center justify-center text-base transition"
+      aria-label="Ẩn thanh ghi chú">&times;</button>
+  </div>
+
+  <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: EDITOR POPOVER (KEYBOARD-SAFE ON MOBILE) -->
+  <div id="otNoteBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 sm:bg-transparent no-print"></div>
   <div id="otNoteEditorPopover"
-    class="hidden fixed z-50 w-[min(320px,calc(100vw-24px))] bg-white border border-[#CBD5E1] rounded-xl shadow-lg overflow-hidden no-print">
-    <div class="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+    class="hidden fixed z-50 w-[min(360px,calc(100vw-20px))] max-h-[calc(100dvh-24px)] overflow-y-auto bg-white border border-[#CBD5E1] rounded-xl shadow-lg no-print">
+    <div class="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2">
       <div class="min-w-0">
-        <div id="otNoteEditorTitle" class="font-semibold text-xs text-[#0F172A] truncate">Ghi chú tăng ca</div>
-        <div id="otNoteEditorSub" class="text-[10px] text-[#64748B] truncate">Ẩn gọn trong ô như Google Sheets</div>
+        <div id="otNoteEditorTitle" class="font-semibold text-sm sm:text-xs text-[#0F172A] truncate">Ghi chú tăng ca</div>
+        <div id="otNoteEditorSub" class="text-[11px] sm:text-[10px] text-[#64748B] truncate">Ẩn gọn trong ô như Google Sheets</div>
       </div>
       <button type="button" id="btnCloseOtNote"
-        class="w-6 h-6 rounded-md hover:bg-[#E2E8F0]/70 text-[#64748B] hover:text-[#0F172A] flex items-center justify-center text-sm transition">&times;</button>
+        class="w-9 h-9 sm:w-7 sm:h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] hover:text-[#0F172A] flex items-center justify-center text-lg sm:text-sm transition shrink-0">&times;</button>
     </div>
-    <div class="p-3 space-y-2.5">
+    <div class="p-3.5 space-y-3">
       <textarea id="otNoteTextarea" rows="3" placeholder="Nhập ghi chú lý do tăng ca, công việc làm thêm..."
-        class="w-full px-3 py-2 text-xs text-[#0F172A] bg-white border border-[#CBD5E1] rounded-lg outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 resize-y leading-relaxed"></textarea>
-      <div class="flex items-center justify-between gap-2">
+        class="w-full px-3 py-2.5 text-base sm:text-xs text-[#0F172A] bg-white border border-[#CBD5E1] rounded-lg outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 resize-y leading-relaxed"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <button type="button" id="btnDeleteOtNote"
-          class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-[#DC2626] hover:bg-red-50 transition inline-flex items-center gap-1">
-          <i class="fa-regular fa-trash-can text-[10px]"></i> Xóa ghi chú
+          class="hidden min-h-[40px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-[11px] font-medium text-[#DC2626] bg-red-50/70 sm:bg-transparent hover:bg-red-50 transition inline-flex items-center gap-1.5">
+          <i class="fa-regular fa-trash-can text-[11px]"></i> Xóa
         </button>
-        <div class="flex items-center gap-1.5 ml-auto">
+        <div class="flex items-center gap-2 ml-auto">
           <button type="button" id="btnCancelOtNote"
-            class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[#475569] hover:bg-[#F8FAFC] text-xs font-medium transition">Hủy</button>
+            class="min-h-[40px] sm:min-h-0 px-4 sm:px-3 py-2 sm:py-1.5 rounded-lg border border-[#CBD5E1] text-[#475569] hover:bg-[#F8FAFC] text-xs font-medium transition">Hủy</button>
           <button type="button" id="btnSaveOtNote"
-            class="px-3.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition">Lưu</button>
+            class="min-h-[40px] sm:min-h-0 px-5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition">Lưu</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DANH SÁCH & THÊM GHI CHÚ OT TRONG THÁNG (CỰC TIỆN TRÊN ĐIỆN THOẠI) -->
+  <div id="modalOtNotesList" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-3 no-print">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl shadow-lg border border-[#E2E8F0] overflow-hidden max-h-[90dvh] flex flex-col">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="modalOtNotesTitle" class="font-semibold text-sm text-[#0F172A] truncate">Ghi chú tăng ca tháng</h3>
+          <p class="text-[11px] text-[#64748B]">Xem, thêm, sửa, xóa nhanh mà không cần cuộn ngang bảng</p>
+        </div>
+        <button type="button" id="btnCloseOtNotesList"
+          class="w-9 h-9 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] hover:text-[#0F172A] flex items-center justify-center text-lg transition shrink-0">&times;</button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+        <!-- Quick Add Form -->
+        <form id="formQuickAddOtNote" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+          <div class="font-semibold text-[#0F172A] text-xs">Thêm / cập nhật ghi chú nhanh</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="otNoteQuickDay" class="block text-[11px] font-medium text-[#475569] mb-1">Ngày</label>
+              <select id="otNoteQuickDay" class="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A] font-semibold outline-none focus:border-[#1D4ED8]"></select>
+            </div>
+            <div>
+              <label for="otNoteQuickField" class="block text-[11px] font-medium text-[#475569] mb-1">Loại giờ OT</label>
+              <select id="otNoteQuickField" class="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A] font-medium outline-none focus:border-[#1D4ED8]">
+                <option value="ot150">OT thường (150%)</option>
+                <option value="ot200">OT CN (200%)</option>
+                <option value="ot210">OT đêm thường (210%)</option>
+                <option value="ot270">OT đêm CN (270%)</option>
+                <option value="ot300">OT Lễ (300%)</option>
+                <option value="ot390">OT Lễ đêm (390%)</option>
+                <option value="ot130">Ca đêm (130%)</option>
+              </select>
+            </div>
+          </div>
+          <textarea id="otNoteQuickText" rows="2" placeholder="VD: 21h + trưa 1 tiếng, làm bù đơn hàng..."
+            class="w-full px-3 py-2 text-base sm:text-xs text-[#0F172A] bg-white border border-[#CBD5E1] rounded-lg outline-none focus:border-[#1D4ED8] resize-y leading-relaxed"></textarea>
+          <div class="flex justify-end">
+            <button type="submit" class="min-h-[40px] px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-check text-[10px]"></i> Lưu ghi chú
+            </button>
+          </div>
+        </form>
+
+        <!-- Existing Notes List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[#334155]">Ghi chú đã lưu trong tháng</span>
+            <span id="otNotesListCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">0</span>
+          </div>
+          <div id="otNotesListContainer" class="space-y-2"></div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-[#E2E8F0] bg-white flex justify-end shrink-0">
+        <button type="button" id="btnCloseOtNotesListFooter" class="min-h-[40px] px-4 py-2 rounded-lg border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC] text-xs font-medium transition">Đóng</button>
       </div>
     </div>
   </div>
@@ -2062,7 +2139,7 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
-  <script src="app.js?v=20261223_ui_v2"></script>
+  <script src="app.js?v=20261224_mobile_ot_notes"></script>
 </body>
 
 </html>
