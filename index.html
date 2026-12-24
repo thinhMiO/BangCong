@@ -792,7 +792,14 @@
               </div>
               <div id="otToTodayBreakdown" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto relative" id="attendanceTableScrollWrap">
+              <!-- CELL-ANCHORED NOTE BUTTON (STAYS DIRECTLY ABOVE ACTIVE CELL ON iOS/ANDROID/DESKTOP EVEN WITH KEYBOARD OPEN) -->
+              <button type="button" id="otNoteFocusPill"
+                class="hidden absolute z-30 min-h-[28px] max-w-[230px] px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] active:bg-black text-white text-[11px] font-semibold shadow-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer no-print"
+                style="touch-action: manipulation;">
+                <i class="fa-regular fa-note-sticky text-[10px] shrink-0"></i>
+                <span id="otNoteFocusPillText" class="truncate">+ Ghi chú</span>
+              </button>
               <table class="w-full text-xs border-collapse min-w-[740px] md:min-w-full" id="tableAttendanceUnified">
                 <thead>
                   <tr class="bg-[#F8FAFC] text-[#334155] text-center font-semibold border-b border-[#CBD5E1] text-[11px]">
@@ -2019,29 +2026,12 @@
     </div>
   </div>
 
-  <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: DESKTOP FOCUS ACTION PILL -->
-  <button type="button" id="otNoteFocusPill"
-    class="hidden fixed z-40 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-medium shadow-md inline-flex items-center gap-1.5 transition no-print">
-    <i class="fa-regular fa-note-sticky text-[10px]"></i>
-    <span id="otNoteFocusPillText">Ghi chú</span>
-  </button>
-
-  <!-- MOBILE OT NOTE QUICK ACTION BAR (DOCKED, TOP-SAFE ABOVE iOS KEYBOARD & ACCESSORY BAR) -->
-  <div id="otNoteMobileBar"
-    class="hidden md:hidden fixed left-2.5 right-2.5 z-[60] bg-[#0F172A]/95 backdrop-blur-sm text-white rounded-xl shadow-xl border border-slate-700/80 px-3 py-2 flex items-center gap-2 no-print"
-    style="bottom: 74px;">
-    <div class="min-w-0 flex-1">
-      <div id="otNoteMobileBarTitle" class="text-[11px] font-semibold text-white truncate">Ngày 1 · OT</div>
-      <div id="otNoteMobileBarPreview" class="text-[11px] text-slate-300 truncate">Chưa có ghi chú</div>
-    </div>
-    <button type="button" id="btnOtNoteMobileOpen"
-      class="shrink-0 min-h-[38px] px-3 py-1.5 rounded-lg bg-white text-[#0F172A] active:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition">
-      <i class="fa-regular fa-note-sticky text-[11px]"></i>
-      <span id="btnOtNoteMobileOpenText">+ Ghi chú</span>
-    </button>
-    <button type="button" id="btnOtNoteMobileDismiss"
-      class="shrink-0 w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center justify-center text-base transition"
-      aria-label="Ẩn thanh ghi chú">&times;</button>
+  <!-- LEGACY MOBILE NOTE BAR (UNUSED: NOTE BUTTON IS NOW ANCHORED DIRECTLY ABOVE THE ACTIVE CELL) -->
+  <div id="otNoteMobileBar" class="hidden no-print" aria-hidden="true">
+    <span id="otNoteMobileBarTitle"></span>
+    <span id="otNoteMobileBarPreview"></span>
+    <button type="button" id="btnOtNoteMobileOpen"><span id="btnOtNoteMobileOpenText"></span></button>
+    <button type="button" id="btnOtNoteMobileDismiss"></button>
   </div>
 
   <!-- GOOGLE SHEETS-STYLE OT CELL NOTE: EDITOR POPOVER (KEYBOARD-SAFE ON MOBILE) -->
@@ -2143,7 +2133,7 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
-  <script src="app.js?v=20261224_ios_note_bar"></script>
+  <script src="app.js?v=20261224_cell_anchor_note"></script>
 </body>
 
 </html>
