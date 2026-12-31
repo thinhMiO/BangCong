@@ -133,7 +133,7 @@
     if (!s) return true;
     if (s.includes("#") || /[\u4e00-\u9fff]/.test(s)) return true;
     if (/^\d{4}\//.test(s) || /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)) return true;
-    if (/^(SMT|FCT|QA|QC|HR|IT|RD|PE|ME|TE|IE|OP|N\/A|NA|ENG|PRO|ASSY|KPI|OT|CN|STT|SIGN)$/i.test(s)) return true;
+    if (/^(SMT|FCT|AOI|PIE|MES|AI|QA|QC|HR|IT|RD|PE|ME|TE|IE|OP|N\/A|NA|ENG|PRO|ASSY|KPI|OT|CN|STT|SIGN|TUE|WED|THU|FRI|SAT|SUN|MON)$/i.test(s)) return true;
     if (/^[\d\s.,+\-\/Ee:%]+$/.test(s)) return true;
     return false;
   }
@@ -510,10 +510,63 @@
     return lines;
   }
 
+  // Detect vertical row pitch from rate labels (100%..390%) so dense 13-employee PDFs never merge adjacent rows!
+  function detectPdfRowPitch(items) {
+    const buckets = {};
+    for (const it of items || []) {
+      if (!it || typeof it.str !== "string") continue;
+      const s = it.str.trim();
+      if (!/^(100|130|150|200|210|270|300|390)\s*%$/.test(s)) continue;
+      const tx = it.transform || [1, 0, 0, 1, 0, 0];
+      const bKey = Math.round(tx[4] / 12);
+      if (!buckets[bKey]) buckets[bKey] = [];
+      buckets[bKey].push(tx[5]);
+    }
+    let best = [];
+    Object.values(buckets).forEach(arr => { if (arr.length > best.length) best = arr; });
+    if (best.length < 4) return null;
+    best.sort((a, b) => b - a);
+    const deltas = [];
+    for (let i = 1; i < best.length; i++) {
+      const dy = best[i - 1] - best[i];
+      if (dy > 1.2 && dy < 40) deltas.push(dy);
+    }
+    if (!deltas.length) return null;
+    deltas.sort((a, b) => a - b);
+    return deltas[Math.floor(deltas.length / 2)];
+  }
+
+  function splitCodeAndNameFromToken(str) {
+    const sClean = String(str || "").replace(/\u00A0/g, " ").trim();
+    if (!sClean) return { codes: [], names: [] };
+    if (/^\d{4,12}$/.test(sClean)) return { codes: [sClean], names: [] };
+    // Handle glued code+name from Excel/PDF e.g. "16006505Nguyễn Đình Quang Thái" or "16010838 Nguyễn"
+    const mGlued = sClean.match(/^(\d{6,12})\s*([^\d\s].*)$/);
+    if (mGlued) {
+      const rest = mGlued[2].trim();
+      return {
+        codes: [mGlued[1]],
+        names: (rest && !isLikelyNoiseNameToken(rest) && /[a-zA-ZÀ-ỹ]{2,}/.test(rest)) ? [rest] : []
+      };
+    }
+    // Handle STT + code in one token e.g. "432 16010838" or "## 16010838 Nguyễn Công Thịnh"
+    const mEmb = sClean.match(/\b(\d{6,12})\b/);
+    if (mEmb) {
+      const rest = sClean.replace(mEmb[1], " ").replace(/^\s*(?:##|\d{1,4})\s+/, "").replace(/\s+/g, " ").trim();
+      return {
+        codes: [mEmb[1]],
+        names: (rest && !isLikelyNoiseNameToken(rest) && /[a-zA-ZÀ-ỹ]{2,}/.test(rest)) ? [rest] : []
+      };
+    }
+    if (/[a-zA-ZÀ-ỹ]{2,}/.test(sClean) && !isLikelyNoiseNameToken(sClean)) {
+      return { codes: [], names: [sClean] };
+    }
+    return { codes: [], names: [] };
+  }
+
   // Parse PDF pages (already extracted via PDF.js getTextContent().items)
   function parsePdfItemsByPage(pagesItems, fileName, opts) {
     const options = opts || {};
-    const yTol = (typeof options.yTol === "number" && options.yTol > 0) ? options.yTol : 3.2;
     const isOcrMode = Boolean(options.ocrMode);
     const empMap = {};
     const daysSeen = new Set();
@@ -530,8 +583,15 @@
     let diagRateLines = 0;
 
     for (const pageItems of pagesItems) {
-      totalItems += (pageItems || []).length;
-      const lines = groupPdfItemsIntoLines(pageItems || [], yTol);
+      const rawArr = pageItems || [];
+      totalItems += rawArr.length;
+      const detectedPitch = (!isOcrMode && options.yTol === undefined) ? detectPdfRowPitch(rawArr) : null;
+      const pageYTol = (typeof options.yTol === "number" && options.yTol > 0)
+        ? options.yTol
+        : (detectedPitch ? Math.max(0.8, Math.min(3.2, detectedPitch * 0.35)) : 3.2);
+      const effectiveRowPitch = detectedPitch || (isOcrMode ? Math.max(18, pageYTol * 2.8) : 10);
+
+      const lines = groupPdfItemsIntoLines(rawArr, pageYTol);
       let colMap = lastColMap;
       let rateColX = lastRateColX;
       let maxDayX = lastMaxDayX;
@@ -539,7 +599,6 @@
       let codeColX = lastCodeColX;
       let nameColX = lastNameColX;
       let spacing = lastSpacing;
-      let currentEmp = null;
 
       // Helper to extract longest strictly increasing day header run (handles skipped OCR days & stray digits)
       const extractDayRun = (lineObj) => {
@@ -613,7 +672,8 @@
         maxDayX = expanded[expanded.length - 1].cx;
         codeColX = null;
         nameColX = null;
-        for (let hi = Math.max(0, liIdx - 2); hi <= Math.min(lines.length - 1, liIdx + 2); hi++) {
+        // Look wider around day header line because vertically-merged header labels sit several rows above/below
+        for (let hi = Math.max(0, liIdx - 5); hi <= Math.min(lines.length - 1, liIdx + 5); hi++) {
           for (const it of lines[hi].items) {
             if (it.cx >= minDayX - spacing * 0.4) continue;
             const tn = stripVN(it.str);
@@ -645,104 +705,45 @@
         }
       }
 
-      // Remember recent employee header tokens because merged vertical cells sometimes center code/name on row 4 of 8!
+      // Build ordered rate blocks on this page (decoupled from left-column line baselines!)
+      const pageBlocks = [];
       let blockRows = [];
-      const flushBlock = () => {
-        if (!blockRows.length || !colMap) return;
-        let codeCandidates = [];
-        let foundNameParts = [];
-
-        // Gather tokens to the left of day column 01 across the block
-        for (const br of blockRows) {
-          for (const it of br.items) {
-            if (minDayX !== null && it.cx >= minDayX - spacing * 0.55) continue;
-            if (parseRateToken(it.str, false) !== null) continue;
-            if (/^\d{4,12}$/.test(it.str)) {
-              codeCandidates.push(it);
-            } else if (/[a-zA-ZÀ-ỹ]{2,}/.test(it.str) && !isLikelyNoiseNameToken(it.str)) {
-              foundNameParts.push(it);
-            }
-          }
-        }
-        // Pick code closest to codeColX (or longest code / fallback)
-        let foundCode = "";
-        if (codeCandidates.length > 0) {
-          if (codeColX !== null) {
-            codeCandidates.sort((a, b) => Math.abs(a.cx - codeColX) - Math.abs(b.cx - codeColX));
-          } else {
-            codeCandidates.sort((a, b) => b.str.length - a.str.length);
-          }
-          foundCode = codeCandidates[0].str;
-        }
-        // Reconstruct Vietnamese name cleanly (prioritize nameColX when detected)
-        let foundName = "";
-        if (foundNameParts.length > 0) {
-          let filtered = foundNameParts;
-          if (nameColX !== null) {
-            const near = foundNameParts.filter(it => Math.abs(it.cx - nameColX) <= Math.max(48, spacing * 2.6));
-            if (near.length > 0) filtered = near;
-          }
-          const nameLineY = filtered[0].y;
-          foundName = filtered
-            .filter(it => Math.abs(it.y - nameLineY) <= Math.max(5, yTol * 1.4))
-            .sort((a, b) => a.x - b.x)
-            .map(it => it.str)
-            .join(" ")
-            .replace(/\s+/g, " ")
-            .trim();
-        }
-
-        if (foundCode || foundName) {
-          currentEmp = mergeEmployeeRecord(empMap, foundCode, foundName, "");
-          for (const br of blockRows) {
-            const field = RATE_TO_FIELD[br.rate];
-            if (!field) continue;
-            for (const it of br.items) {
-              if (minDayX !== null && it.cx < minDayX - spacing * 0.55) continue;
-              if (maxDayX !== null && it.cx > maxDayX + spacing * 0.55) continue;
-              if (rateColX !== null && Math.abs(it.cx - rateColX) < spacing * 0.45 && parseRateToken(it.str, true) !== null) continue;
-              // Match nearest day column
-              let best = null;
-              let bestDist = Infinity;
-              for (const dc of colMap) {
-                const dist = Math.abs(it.cx - dc.cx);
-                if (dist < bestDist) {
-                  bestDist = dist;
-                  best = dc;
-                }
-              }
-              if (best && bestDist <= spacing * 0.65) {
-                const tok = isOcrMode ? normalizeOcrCellToken(it.str) : it.str;
-                if (!tok) continue;
-                daysSeen.add(best.day);
-                if (!currentEmp.days[best.day]) currentEmp.days[best.day] = {};
-                const prev = currentEmp.days[best.day][field];
-                currentEmp.days[best.day][field] = prev ? joinPdfCellTokens(prev, tok) : tok;
-              }
-            }
-          }
-        }
+      const pushCurrentBlock = () => {
+        if (!blockRows.length || !colMap) { blockRows = []; return; }
+        const ys = blockRows.map(b => b.y);
+        const yTop = Math.max.apply(null, ys);
+        const yBottom = Math.min.apply(null, ys);
+        pageBlocks.push({
+          rows: blockRows,
+          yTop,
+          yBottom,
+          yMid: (yTop + yBottom) / 2,
+          colMap,
+          minDayX,
+          maxDayX,
+          spacing,
+          rateColX,
+          codeColX,
+          nameColX,
+          leftItems: []
+        });
         blockRows = [];
       };
 
-      // Track diagnostics when 0 employees match
       const diagRunLen = colMap ? colMap.length : 0;
       if (diagRunLen > diagBestRun) diagBestRun = diagRunLen;
 
       for (let li = 0; li < lines.length; li++) {
         const line = lines[li];
-        // 1. Detect day header line (>= 5 ascending days 01..31)
         const bestRun = extractDayRun(line);
         if (bestRun) {
-          flushBlock();
+          pushCurrentBlock();
           applyHeaderRun(bestRun, li);
           if (colMap.length > diagBestRun) diagBestRun = colMap.length;
           continue;
         }
-
         if (!colMap) continue;
 
-        // 2. Detect rate token ("100%", "130%", ..., "390%") on this line
         let rateItem = null;
         let rateVal = null;
         for (const it of line.items) {
@@ -755,29 +756,124 @@
             break;
           }
         }
-        if (rateVal === null) {
-          // If this line has an employee code/name sitting between rate rows (vertically merged cell in PDF), attach it!
-          if (blockRows.length > 0 && line.items.some(it => it.cx < minDayX - spacing * 0.55 && (/^\d{4,12}$/.test(it.str) || (/[a-zA-ZÀ-ỹ]{2,}/.test(it.str) && !isLikelyNoiseNameToken(it.str))))) {
-            blockRows.push({ rate: null, items: line.items });
-          }
-          continue;
-        }
+        if (rateVal === null) continue;
+
         diagRateLines++;
         if (rateItem) {
           rateColX = rateItem.cx;
           lastRateColX = rateColX;
         }
-
-        // Start a fresh employee block whenever rate is non-increasing (100%<130%<...<390% within 1 employee!)
-        // This still splits consecutive employees cleanly even if OCR missed the "100%" row label!
-        const ratedRows = blockRows.filter(b => b.rate !== null);
-        const lastRate = ratedRows.length ? ratedRows[ratedRows.length - 1].rate : null;
+        const lastRate = blockRows.length ? blockRows[blockRows.length - 1].rate : null;
         if (lastRate !== null && (rateVal === 100 || rateVal <= lastRate)) {
-          flushBlock();
+          pushCurrentBlock();
         }
-        blockRows.push({ rate: rateVal, items: line.items });
+        blockRows.push({ rate: rateVal, y: line.y, items: line.items });
       }
-      flushBlock();
+      pushCurrentBlock();
+
+      // Assign EVERY raw left-side token (code/name) to its enclosing/nearest Y-band block!
+      // Works even when Excel/PDF prints all employee codes AFTER the grid or centers them between row 200% & 210%!
+      if (pageBlocks.length > 0) {
+        const validLeftRaw = rawArr
+          .filter(it => it && typeof it.str === "string" && it.str.trim() !== "")
+          .map(it => {
+            const tx = it.transform || [1, 0, 0, 1, 0, 0];
+            const x = tx[4];
+            const y = tx[5];
+            const w = it.width || (it.str.length * 4);
+            return { str: it.str.trim(), x, y, w, cx: x + w / 2 };
+          });
+
+        const yBandPad = Math.max(2.5, effectiveRowPitch * 0.75);
+        for (const it of validLeftRaw) {
+          if (parseRateToken(it.str, false) !== null) continue;
+          let bestBlk = null;
+          let bestDist = Infinity;
+          let bestMidDist = Infinity;
+          for (const blk of pageBlocks) {
+            if (blk.minDayX !== null && it.cx >= blk.minDayX - blk.spacing * 0.45) continue;
+            const dInterval = (it.y >= blk.yBottom && it.y <= blk.yTop)
+              ? 0
+              : Math.min(Math.abs(it.y - blk.yTop), Math.abs(it.y - blk.yBottom));
+            if (dInterval > yBandPad) continue;
+            const dMid = Math.abs(it.y - blk.yMid);
+            if (dInterval < bestDist || (dInterval === bestDist && dMid < bestMidDist)) {
+              bestDist = dInterval;
+              bestMidDist = dMid;
+              bestBlk = blk;
+            }
+          }
+          if (bestBlk) bestBlk.leftItems.push(it);
+        }
+
+        // Convert each populated block into an employee record
+        for (const blk of pageBlocks) {
+          const codeCandidates = [];
+          const foundNameParts = [];
+          for (const it of blk.leftItems) {
+            const parts = splitCodeAndNameFromToken(it.str);
+            parts.codes.forEach(c => codeCandidates.push({ str: c, x: it.x, y: it.y, cx: it.cx }));
+            parts.names.forEach(n => foundNameParts.push({ str: n, x: it.x, y: it.y, cx: it.cx }));
+          }
+          let foundCode = "";
+          if (codeCandidates.length > 0) {
+            if (blk.codeColX !== null) {
+              codeCandidates.sort((a, b) => Math.abs(a.cx - blk.codeColX) - Math.abs(b.cx - blk.codeColX));
+            } else {
+              codeCandidates.sort((a, b) => (b.str.length - a.str.length) || (a.cx - b.cx));
+            }
+            foundCode = codeCandidates[0].str;
+          }
+          let foundName = "";
+          if (foundNameParts.length > 0) {
+            let filtered = foundNameParts;
+            if (blk.nameColX !== null) {
+              const near = foundNameParts.filter(it => Math.abs(it.cx - blk.nameColX) <= Math.max(48, blk.spacing * 2.8));
+              if (near.length > 0) filtered = near;
+            }
+            // Prefer the line closest to the block's vertical midpoint
+            filtered.sort((a, b) => Math.abs(a.y - blk.yMid) - Math.abs(b.y - blk.yMid));
+            const nameLineY = filtered[0].y;
+            const nameYTol = Math.max(3, Math.min(20, effectiveRowPitch * 0.65));
+            foundName = filtered
+              .filter(it => Math.abs(it.y - nameLineY) <= nameYTol)
+              .sort((a, b) => a.x - b.x)
+              .map(it => it.str)
+              .join(" ")
+              .replace(/\s+/g, " ")
+              .trim();
+          }
+
+          if (!foundCode && !foundName) continue;
+          const empRec = mergeEmployeeRecord(empMap, foundCode, foundName, "");
+          for (const br of blk.rows) {
+            const field = RATE_TO_FIELD[br.rate];
+            if (!field) continue;
+            for (const it of br.items) {
+              if (blk.minDayX !== null && it.cx < blk.minDayX - blk.spacing * 0.55) continue;
+              if (blk.maxDayX !== null && it.cx > blk.maxDayX + blk.spacing * 0.55) continue;
+              if (blk.rateColX !== null && Math.abs(it.cx - blk.rateColX) < blk.spacing * 0.45 && parseRateToken(it.str, true) !== null) continue;
+              let best = null;
+              let bestDist = Infinity;
+              for (const dc of blk.colMap) {
+                const dist = Math.abs(it.cx - dc.cx);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  best = dc;
+                }
+              }
+              if (best && bestDist <= blk.spacing * 0.65) {
+                const tok = isOcrMode ? normalizeOcrCellToken(it.str) : it.str;
+                if (!tok) continue;
+                daysSeen.add(best.day);
+                if (!empRec.days[best.day]) empRec.days[best.day] = {};
+                const prev = empRec.days[best.day][field];
+                empRec.days[best.day][field] = prev ? joinPdfCellTokens(prev, tok) : tok;
+              }
+            }
+          }
+        }
+      }
     }
 
     const employees = Object.values(empMap).filter(e => e.code || Object.keys(e.days).length > 0);
@@ -791,9 +887,9 @@
         for (const it of (pageItems || [])) {
           const s = String(it && it.str || "").trim();
           if (parseRateToken(isOcrMode ? normalizeOcrRateToken(s) : s, false) !== null) diagRateCount++;
-          if (/^\d{6,12}$/.test(s)) diagCodeCount++;
+          if (/\d{6,12}/.test(s)) diagCodeCount++;
         }
-        const dbgLines = groupPdfItemsIntoLines(pageItems || [], yTol);
+        const dbgLines = groupPdfItemsIntoLines(pageItems || [], options.yTol || 3.2);
         for (const dl of dbgLines) {
           const cands = dl.items.map(it => parseDayHeaderToken(isOcrMode ? normalizeOcrDayHeader(it.str) : it.str)).filter(d => d !== null);
           if (cands.length >= 5) diagDayHeaderCount = Math.max(diagDayHeaderCount, cands.length);
@@ -1429,31 +1525,53 @@
     return parsed;
   }
 
-  function matchEmployee(companyEmployees, targetCardId, targetName) {
+  function matchEmployee(companyEmployees, targetCardId, targetName, opts) {
     if (!Array.isArray(companyEmployees) || !companyEmployees.length) return null;
+    const allowPartial = Boolean(opts && opts.allowPartial);
     const qRaw = rawDigits(targetCardId);
+    const qDigits = String(targetCardId || "").replace(/\D+/g, "");
     const qNorm = normCode(targetCardId);
+    const qText = stripVN(targetCardId);
     const qName = stripVN(targetName);
 
-    // 1. Exact code match
+    const empDigits = (e) => String(e && e.code || "").replace(/\D+/g, "");
+
     if (qRaw) {
-      const exact = companyEmployees.find(e => e.code && (rawDigits(e.code) === qRaw || normCode(e.code) === qNorm));
-      if (exact) return { emp: exact, matchType: "exact_code" };
+      const exact = companyEmployees.find(e => e.code && (
+        rawDigits(e.code) === qRaw ||
+        normCode(e.code) === qNorm ||
+        (qDigits.length >= 4 && empDigits(e) === qDigits)
+      ));
+      if (exact) return { emp: exact, matchType: "exact_code", matchCount: 1 };
     }
-    // 2. Suffix match (e.g. "0838" matches "16010838")
-    if (qRaw && qRaw.length >= 3) {
-      const suffixes = companyEmployees.filter(e => e.code && rawDigits(e.code).endsWith(qRaw));
-      if (suffixes.length === 1) return { emp: suffixes[0], matchType: "suffix_code" };
-      if (suffixes.length > 1 && qName) {
-        const byName = suffixes.find(e => stripVN(e.name) === qName);
-        if (byName) return { emp: byName, matchType: "suffix_code_and_name" };
-        return { emp: suffixes[0], matchType: "suffix_code_multi" };
+    if (qDigits && qDigits.length >= 3) {
+      const suffixes = companyEmployees.filter(e => e.code && empDigits(e).endsWith(qDigits));
+      if (suffixes.length === 1) return { emp: suffixes[0], matchType: "suffix_code", matchCount: 1 };
+      if (suffixes.length > 1) {
+        if (qName) {
+          const byName = suffixes.find(e => stripVN(e.name) === qName);
+          if (byName) return { emp: byName, matchType: "suffix_code_and_name", matchCount: suffixes.length };
+        }
+        return { emp: suffixes[0], matchType: "suffix_code_multi", matchCount: suffixes.length };
       }
     }
-    // 3. Exact Vietnamese name match (accent-insensitive)
+    if (allowPartial && qDigits && qDigits.length >= 3) {
+      const partials = companyEmployees.filter(e => e.code && empDigits(e).includes(qDigits));
+      if (partials.length >= 1) {
+        return { emp: partials[0], matchType: partials.length === 1 ? "partial_code" : "partial_code_multi", matchCount: partials.length };
+      }
+    }
     if (qName) {
       const byName = companyEmployees.find(e => e.name && stripVN(e.name) === qName);
-      if (byName) return { emp: byName, matchType: "exact_name" };
+      if (byName) return { emp: byName, matchType: "exact_name", matchCount: 1 };
+    }
+    if (allowPartial && qText && qText.length >= 2 && /[a-z]/.test(qText)) {
+      const exactByQuery = companyEmployees.find(e => e.name && stripVN(e.name) === qText);
+      if (exactByQuery) return { emp: exactByQuery, matchType: "exact_name", matchCount: 1 };
+      const byPartialName = companyEmployees.filter(e => e.name && stripVN(e.name).includes(qText));
+      if (byPartialName.length >= 1) {
+        return { emp: byPartialName[0], matchType: byPartialName.length === 1 ? "partial_name" : "partial_name_multi", matchCount: byPartialName.length };
+      }
     }
     return null;
   }
@@ -1654,7 +1772,10 @@
     resultWrap.classList.remove("hidden");
 
     if (empSelect && lastParsedEmployees.length) {
-      empSelect.innerHTML = lastParsedEmployees.map(e =>
+      const placeholderOpt = !lastMatchedEmp
+        ? `<option value="" selected>-- Chọn nhân viên (${lastParsedEmployees.length} NV) --</option>`
+        : "";
+      empSelect.innerHTML = placeholderOpt + lastParsedEmployees.map(e =>
         `<option value="${esc(e.key)}" ${lastMatchedEmp && lastMatchedEmp.key === e.key ? "selected" : ""}>${esc(e.code || "---")} — ${esc(e.name || "(Không rõ tên)")}</option>`
       ).join("");
       empSelectWrap?.classList.remove("hidden");
@@ -1815,6 +1936,51 @@
     }
   }
 
+  function isQueryMatchingActiveEmp(query, empInfo) {
+    if (!query) return true;
+    const q = String(query).replace(/\D+/g, "");
+    const e = String(empInfo && empInfo.cardId || "").replace(/\D+/g, "");
+    if (!q || !e) return false;
+    return q === e || e.endsWith(q) || q.endsWith(e);
+  }
+
+  function updateStatusAfterMatch(queryText, mRes, totalEmpCount) {
+    if (lastMatchedEmp) {
+      const diffCount = lastComparison ? lastComparison.diffDays : 0;
+      const empLabel = lastMatchedEmp.name
+        ? `${lastMatchedEmp.name}${lastMatchedEmp.code ? ` (${lastMatchedEmp.code})` : ""}`
+        : (lastMatchedEmp.code || "---");
+      const multiNote = (mRes && mRes.matchCount > 1)
+        ? ` (có ${mRes.matchCount} NV khớp "${queryText}" — có thể đổi trong danh sách)`
+        : "";
+      setStatus(
+        diffCount === 0
+          ? `Đã đối chiếu ${empLabel}${multiNote}. Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
+          : `Tìm thấy ${empLabel}${multiNote} — phát hiện ${diffCount} ngày có sai lệch.`,
+        diffCount === 0 ? "ok" : "info"
+      );
+    } else {
+      setStatus(`Không tìm thấy mã/tên "${queryText}" trong ${totalEmpCount} nhân viên đã đọc từ file. Hãy kiểm tra lại hoặc chọn đúng tên trong danh sách bên dưới.`, "error");
+    }
+  }
+
+  function runManualRematch() {
+    if (!lastParsedEmployees.length) {
+      setStatus("Hãy tải file bảng công (Ảnh/PDF/Excel) trước khi tìm mã nhân viên.", "info");
+      return;
+    }
+    const empInfo = getActiveEmployeeInfo();
+    const overrideEl = document.getElementById("compareCodeOverride");
+    const typed = overrideEl ? overrideEl.value.trim() : "";
+    const queryCode = typed || empInfo.cardId;
+    const fallbackName = isQueryMatchingActiveEmp(typed, empInfo) ? empInfo.name : "";
+    const mRes = matchEmployee(lastParsedEmployees, queryCode, fallbackName, { allowPartial: true });
+    lastMatchedEmp = mRes ? mRes.emp : null;
+    lastMatchedType = mRes ? mRes.matchType : "";
+    renderResultsUI();
+    updateStatusAfterMatch(queryCode, mRes, lastParsedEmployees.length);
+  }
+
   function applyParsedResult(parsed) {
     if (!parsed.employees || !parsed.employees.length) {
       document.getElementById("compareResultSection")?.classList.add("hidden");
@@ -1834,25 +2000,16 @@
 
     const empInfo = getActiveEmployeeInfo();
     const overrideCodeEl = document.getElementById("compareCodeOverride");
-    const queryCode = (overrideCodeEl && overrideCodeEl.value.trim()) ? overrideCodeEl.value.trim() : empInfo.cardId;
-    const mRes = matchEmployee(parsed.employees, queryCode, empInfo.name);
+    const typed = overrideCodeEl ? overrideCodeEl.value.trim() : "";
+    const queryCode = typed || empInfo.cardId;
+    const fallbackName = isQueryMatchingActiveEmp(typed, empInfo) ? empInfo.name : "";
+    const mRes = matchEmployee(parsed.employees, queryCode, fallbackName, { allowPartial: Boolean(typed) });
     lastMatchedEmp = mRes ? mRes.emp : null;
     lastMatchedType = mRes ? mRes.matchType : "";
 
     currentFilter = "diff";
     renderResultsUI();
-
-    if (lastMatchedEmp) {
-      const diffCount = lastComparison ? lastComparison.diffDays : 0;
-      setStatus(
-        diffCount === 0
-          ? `Đã đối chiếu xong (${parsed.employees.length} NV). Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
-          : `Tìm thấy ${lastMatchedEmp.name || lastMatchedEmp.code} — phát hiện ${diffCount} ngày có sai lệch.`,
-        diffCount === 0 ? "ok" : "info"
-      );
-    } else {
-      setStatus(`Đã đọc ${parsed.employees.length} nhân viên nhưng chưa khớp tự động mã "${queryCode}". Hãy chọn đúng tên trong danh sách.`, "error");
-    }
+    updateStatusAfterMatch(queryCode, mRes, parsed.employees.length);
   }
 
   async function runOcrOnCurrentImage(cropNorm) {
@@ -2003,20 +2160,29 @@
         if (chosen) {
           lastMatchedEmp = chosen;
           lastMatchedType = "manual";
+          const overrideEl = document.getElementById("compareCodeOverride");
+          if (overrideEl && chosen.code) overrideEl.value = chosen.code;
           renderResultsUI();
+          updateStatusAfterMatch(chosen.code || chosen.name, { emp: chosen, matchType: "manual", matchCount: 1 }, lastParsedEmployees.length);
         }
       });
     }
 
     if (btnRematch) {
       btnRematch.addEventListener("click", () => {
-        if (!lastParsedEmployees.length) return;
-        const empInfo = getActiveEmployeeInfo();
-        const code = document.getElementById("compareCodeOverride")?.value?.trim() || empInfo.cardId;
-        const res = matchEmployee(lastParsedEmployees, code, empInfo.name);
-        lastMatchedEmp = res ? res.emp : null;
-        lastMatchedType = res ? res.matchType : "";
-        renderResultsUI();
+        document.getElementById("compareCodeOverride")?.blur();
+        runManualRematch();
+      });
+    }
+
+    const overrideInput = document.getElementById("compareCodeOverride");
+    if (overrideInput) {
+      overrideInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          overrideInput.blur();
+          runManualRematch();
+        }
       });
     }
 
