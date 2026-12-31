@@ -657,16 +657,10 @@
           for (const it of br.items) {
             if (minDayX !== null && it.cx >= minDayX - spacing * 0.55) continue;
             if (parseRateToken(it.str, false) !== null) continue;
-            const sClean = String(it.str || "").replace(/\u00A0/g, " ").trim();
-            if (/^\d{4,12}$/.test(sClean)) {
-              codeCandidates.push(Object.assign({}, it, { str: sClean }));
-            } else {
-              const mEmbedded = sClean.match(/\b(\d{6,12})\b/);
-              if (mEmbedded) {
-                codeCandidates.push(Object.assign({}, it, { str: mEmbedded[1] }));
-              } else if (/[a-zA-ZÀ-ỹ]{2,}/.test(sClean) && !isLikelyNoiseNameToken(sClean)) {
-                foundNameParts.push(it);
-              }
+            if (/^\d{4,12}$/.test(it.str)) {
+              codeCandidates.push(it);
+            } else if (/[a-zA-ZÀ-ỹ]{2,}/.test(it.str) && !isLikelyNoiseNameToken(it.str)) {
+              foundNameParts.push(it);
             }
           }
         }
@@ -1435,58 +1429,31 @@
     return parsed;
   }
 
-  function matchEmployee(companyEmployees, targetCardId, targetName, opts) {
+  function matchEmployee(companyEmployees, targetCardId, targetName) {
     if (!Array.isArray(companyEmployees) || !companyEmployees.length) return null;
-    const allowPartial = Boolean(opts && opts.allowPartial);
     const qRaw = rawDigits(targetCardId);
-    const qDigits = String(targetCardId || "").replace(/\D+/g, "");
     const qNorm = normCode(targetCardId);
-    const qText = stripVN(targetCardId);
     const qName = stripVN(targetName);
-
-    const empDigits = (e) => String(e && e.code || "").replace(/\D+/g, "");
 
     // 1. Exact code match
     if (qRaw) {
-      const exact = companyEmployees.find(e => e.code && (
-        rawDigits(e.code) === qRaw ||
-        normCode(e.code) === qNorm ||
-        (qDigits.length >= 4 && empDigits(e) === qDigits)
-      ));
-      if (exact) return { emp: exact, matchType: "exact_code", matchCount: 1 };
+      const exact = companyEmployees.find(e => e.code && (rawDigits(e.code) === qRaw || normCode(e.code) === qNorm));
+      if (exact) return { emp: exact, matchType: "exact_code" };
     }
     // 2. Suffix match (e.g. "0838" matches "16010838")
-    if (qDigits && qDigits.length >= 3) {
-      const suffixes = companyEmployees.filter(e => e.code && empDigits(e).endsWith(qDigits));
-      if (suffixes.length === 1) return { emp: suffixes[0], matchType: "suffix_code", matchCount: 1 };
-      if (suffixes.length > 1) {
-        if (qName) {
-          const byName = suffixes.find(e => stripVN(e.name) === qName);
-          if (byName) return { emp: byName, matchType: "suffix_code_and_name", matchCount: suffixes.length };
-        }
-        return { emp: suffixes[0], matchType: "suffix_code_multi", matchCount: suffixes.length };
+    if (qRaw && qRaw.length >= 3) {
+      const suffixes = companyEmployees.filter(e => e.code && rawDigits(e.code).endsWith(qRaw));
+      if (suffixes.length === 1) return { emp: suffixes[0], matchType: "suffix_code" };
+      if (suffixes.length > 1 && qName) {
+        const byName = suffixes.find(e => stripVN(e.name) === qName);
+        if (byName) return { emp: byName, matchType: "suffix_code_and_name" };
+        return { emp: suffixes[0], matchType: "suffix_code_multi" };
       }
     }
-    // 3. Partial code match (only for explicit user searches, >= 3 digits)
-    if (allowPartial && qDigits && qDigits.length >= 3) {
-      const partials = companyEmployees.filter(e => e.code && empDigits(e).includes(qDigits));
-      if (partials.length >= 1) {
-        return { emp: partials[0], matchType: partials.length === 1 ? "partial_code" : "partial_code_multi", matchCount: partials.length };
-      }
-    }
-    // 4. Exact Vietnamese name match (accent-insensitive)
+    // 3. Exact Vietnamese name match (accent-insensitive)
     if (qName) {
       const byName = companyEmployees.find(e => e.name && stripVN(e.name) === qName);
-      if (byName) return { emp: byName, matchType: "exact_name", matchCount: 1 };
-    }
-    // 5. Query itself looks like a Vietnamese name (when user types name into search box)
-    if (allowPartial && qText && qText.length >= 2 && /[a-z]/.test(qText)) {
-      const exactByQuery = companyEmployees.find(e => e.name && stripVN(e.name) === qText);
-      if (exactByQuery) return { emp: exactByQuery, matchType: "exact_name", matchCount: 1 };
-      const byPartialName = companyEmployees.filter(e => e.name && stripVN(e.name).includes(qText));
-      if (byPartialName.length >= 1) {
-        return { emp: byPartialName[0], matchType: byPartialName.length === 1 ? "partial_name" : "partial_name_multi", matchCount: byPartialName.length };
-      }
+      if (byName) return { emp: byName, matchType: "exact_name" };
     }
     return null;
   }
@@ -1687,10 +1654,7 @@
     resultWrap.classList.remove("hidden");
 
     if (empSelect && lastParsedEmployees.length) {
-      const placeholderOpt = !lastMatchedEmp
-        ? `<option value="" selected>-- Chọn nhân viên (${lastParsedEmployees.length} NV) --</option>`
-        : "";
-      empSelect.innerHTML = placeholderOpt + lastParsedEmployees.map(e =>
+      empSelect.innerHTML = lastParsedEmployees.map(e =>
         `<option value="${esc(e.key)}" ${lastMatchedEmp && lastMatchedEmp.key === e.key ? "selected" : ""}>${esc(e.code || "---")} — ${esc(e.name || "(Không rõ tên)")}</option>`
       ).join("");
       empSelectWrap?.classList.remove("hidden");
@@ -1715,11 +1679,9 @@
     if (matchInfoEl) {
       const matchHint = lastMatchedType && lastMatchedType.startsWith("suffix_")
         ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 text-[10px] font-medium">Khớp theo đuôi mã</span>`
-        : (lastMatchedType && lastMatchedType.startsWith("partial_")
-          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-medium">Khớp gần đúng</span>`
-          : (lastMatchedType === "exact_name"
-            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-medium">Khớp theo họ tên</span>`
-            : ""));
+        : (lastMatchedType === "exact_name"
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-medium">Khớp theo họ tên</span>`
+          : "");
       const isOcrSource = lastParsedMeta.sourceType === "image" || lastParsedMeta.sourceType === "pdf_ocr";
       const srcLabel = lastParsedMeta.sourceType === "image"
         ? "ẢNH OCR"
@@ -1853,52 +1815,6 @@
     }
   }
 
-  function isQueryMatchingActiveEmp(query, empInfo) {
-    if (!query) return true;
-    const q = String(query).replace(/\D+/g, "");
-    const e = String(empInfo && empInfo.cardId || "").replace(/\D+/g, "");
-    if (!q || !e) return false;
-    return q === e || e.endsWith(q) || q.endsWith(e);
-  }
-
-  function updateStatusAfterMatch(queryText, mRes, totalEmpCount) {
-    if (lastMatchedEmp) {
-      const diffCount = lastComparison ? lastComparison.diffDays : 0;
-      const empLabel = lastMatchedEmp.name
-        ? `${lastMatchedEmp.name}${lastMatchedEmp.code ? ` (${lastMatchedEmp.code})` : ""}`
-        : (lastMatchedEmp.code || "---");
-      const multiNote = (mRes && mRes.matchCount > 1)
-        ? ` (có ${mRes.matchCount} NV khớp "${queryText}" — có thể đổi trong danh sách)`
-        : "";
-      setStatus(
-        diffCount === 0
-          ? `Đã đối chiếu ${empLabel}${multiNote}. Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
-          : `Tìm thấy ${empLabel}${multiNote} — phát hiện ${diffCount} ngày có sai lệch.`,
-        diffCount === 0 ? "ok" : "info"
-      );
-    } else {
-      setStatus(`Không tìm thấy mã/tên "${queryText}" trong ${totalEmpCount} nhân viên đã đọc từ file. Hãy kiểm tra lại hoặc chọn đúng tên trong danh sách bên dưới.`, "error");
-    }
-  }
-
-  function runManualRematch() {
-    if (!lastParsedEmployees.length) {
-      setStatus("Hãy tải file bảng công (Ảnh/PDF/Excel) trước khi tìm mã nhân viên.", "info");
-      return;
-    }
-    const empInfo = getActiveEmployeeInfo();
-    const overrideEl = document.getElementById("compareCodeOverride");
-    const typed = overrideEl ? overrideEl.value.trim() : "";
-    const queryCode = typed || empInfo.cardId;
-    const fallbackName = isQueryMatchingActiveEmp(typed, empInfo) ? empInfo.name : "";
-    const mRes = matchEmployee(lastParsedEmployees, queryCode, fallbackName, { allowPartial: true });
-    lastMatchedEmp = mRes ? mRes.emp : null;
-    lastMatchedType = mRes ? mRes.matchType : "";
-    renderResultsUI();
-    updateStatusAfterMatch(queryCode, mRes, lastParsedEmployees.length);
-    document.getElementById("compareMatchInfo")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-
   function applyParsedResult(parsed) {
     if (!parsed.employees || !parsed.employees.length) {
       document.getElementById("compareResultSection")?.classList.add("hidden");
@@ -1918,16 +1834,25 @@
 
     const empInfo = getActiveEmployeeInfo();
     const overrideCodeEl = document.getElementById("compareCodeOverride");
-    const typed = overrideCodeEl ? overrideCodeEl.value.trim() : "";
-    const queryCode = typed || empInfo.cardId;
-    const fallbackName = isQueryMatchingActiveEmp(typed, empInfo) ? empInfo.name : "";
-    const mRes = matchEmployee(parsed.employees, queryCode, fallbackName, { allowPartial: Boolean(typed) });
+    const queryCode = (overrideCodeEl && overrideCodeEl.value.trim()) ? overrideCodeEl.value.trim() : empInfo.cardId;
+    const mRes = matchEmployee(parsed.employees, queryCode, empInfo.name);
     lastMatchedEmp = mRes ? mRes.emp : null;
     lastMatchedType = mRes ? mRes.matchType : "";
 
     currentFilter = "diff";
     renderResultsUI();
-    updateStatusAfterMatch(queryCode, mRes, parsed.employees.length);
+
+    if (lastMatchedEmp) {
+      const diffCount = lastComparison ? lastComparison.diffDays : 0;
+      setStatus(
+        diffCount === 0
+          ? `Đã đối chiếu xong (${parsed.employees.length} NV). Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
+          : `Tìm thấy ${lastMatchedEmp.name || lastMatchedEmp.code} — phát hiện ${diffCount} ngày có sai lệch.`,
+        diffCount === 0 ? "ok" : "info"
+      );
+    } else {
+      setStatus(`Đã đọc ${parsed.employees.length} nhân viên nhưng chưa khớp tự động mã "${queryCode}". Hãy chọn đúng tên trong danh sách.`, "error");
+    }
   }
 
   async function runOcrOnCurrentImage(cropNorm) {
@@ -2078,29 +2003,20 @@
         if (chosen) {
           lastMatchedEmp = chosen;
           lastMatchedType = "manual";
-          const overrideEl = document.getElementById("compareCodeOverride");
-          if (overrideEl && chosen.code) overrideEl.value = chosen.code;
           renderResultsUI();
-          updateStatusAfterMatch(chosen.code || chosen.name, { emp: chosen, matchType: "manual", matchCount: 1 }, lastParsedEmployees.length);
         }
       });
     }
 
     if (btnRematch) {
       btnRematch.addEventListener("click", () => {
-        document.getElementById("compareCodeOverride")?.blur();
-        runManualRematch();
-      });
-    }
-
-    const overrideInput = document.getElementById("compareCodeOverride");
-    if (overrideInput) {
-      overrideInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          overrideInput.blur();
-          runManualRematch();
-        }
+        if (!lastParsedEmployees.length) return;
+        const empInfo = getActiveEmployeeInfo();
+        const code = document.getElementById("compareCodeOverride")?.value?.trim() || empInfo.cardId;
+        const res = matchEmployee(lastParsedEmployees, code, empInfo.name);
+        lastMatchedEmp = res ? res.emp : null;
+        lastMatchedType = res ? res.matchType : "";
+        renderResultsUI();
       });
     }
 
