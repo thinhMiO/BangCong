@@ -247,6 +247,10 @@
   }
 
   function detectDayHeaderInArrayRow(row) {
+    // Reject rows containing explicit rate labels (100%..390%) or decimal hours
+    if (row.some(cell => parseRateToken(cell, false) !== null || /^\d+[.,]\d+$/.test(String(cell || "").trim()))) {
+      return null;
+    }
     // Returns { dayCols: [{ day, col }], rateColHint }
     const candidates = [];
     for (let c = 0; c < row.length; c++) {
@@ -600,14 +604,27 @@
       let nameColX = lastNameColX;
       let spacing = lastSpacing;
 
-      // Helper to extract longest strictly increasing day header run (handles skipped OCR days & stray digits)
+      // Helper to extract longest strictly increasing day header run (rejects data/OT rows like "2,3,4,5,6"!)
       const extractDayRun = (lineObj) => {
+        // Guard 1: A real day header line NEVER contains a rate token (100%..390%)
+        if (lineObj.items.some(it => parseRateToken(isOcrMode ? normalizeOcrRateToken(it.str) : it.str, false) !== null)) {
+          return null;
+        }
+        // Guard 2: In text PDFs, a day header line NEVER contains decimal hours (e.g. "3.5", "4.5", "1.75")
+        if (!isOcrMode && lineObj.items.some(it => /^\d+[.,]\d+$/.test(it.str.trim()))) {
+          return null;
+        }
+
         const dayCandidates = lineObj.items
-          .map(it => ({ day: parseDayHeaderToken(isOcrMode ? normalizeOcrDayHeader(it.str) : it.str), cx: it.cx, x: it.x }))
+          .map(it => {
+            const rawStr = isOcrMode ? normalizeOcrDayHeader(it.str) : it.str.trim();
+            return { day: parseDayHeaderToken(rawStr), padded: /^0\d$/.test(rawStr), cx: it.cx, x: it.x };
+          })
           .filter(x => x.day !== null)
           .sort((a, b) => a.cx - b.cx);
         if (dayCandidates.length < 5) return null;
 
+        const maxGap = isOcrMode ? 4 : 1; // Text PDFs have consecutive day headers (01, 02, 03...)
         const n = dayCandidates.length;
         const dp = new Array(n).fill(1);
         const prevIdx = new Array(n).fill(-1);
@@ -617,7 +634,7 @@
           for (let j = 0; j < i; j++) {
             const dStep = dayCandidates[i].day - dayCandidates[j].day;
             const xDiff = dayCandidates[i].cx - dayCandidates[j].cx;
-            if (dStep >= 1 && dStep <= 6 && xDiff > 4 && dp[j] + 1 > dp[i]) {
+            if (dStep >= 1 && dStep <= maxGap && xDiff > 4 && dp[j] + 1 > dp[i]) {
               dp[i] = dp[j] + 1;
               prevIdx[i] = j;
             }
@@ -629,6 +646,25 @@
         const run = [];
         for (let k = bestEnd; k !== -1; k = prevIdx[k]) run.push(dayCandidates[k]);
         run.reverse();
+
+        // Guard 3: Require uniform horizontal column spacing (rejects random ascending OT cells across far-apart columns!)
+        const stepXs = [];
+        for (let i = 1; i < run.length; i++) {
+          const ds = run[i].day - run[i - 1].day;
+          if (ds > 0) stepXs.push((run[i].cx - run[i - 1].cx) / ds);
+        }
+        if (!stepXs.length) return null;
+        const sortedSteps = [...stepXs].sort((a, b) => a - b);
+        const medStep = sortedSteps[Math.floor(sortedSteps.length / 2)];
+        const minOk = medStep * (isOcrMode ? 0.55 : 0.72);
+        const maxOk = medStep * (isOcrMode ? 1.50 : 1.32);
+        const uniformCount = stepXs.filter(sx => sx >= minOk && sx <= maxOk).length;
+        if (uniformCount < Math.ceil(stepXs.length * 0.75)) return null;
+
+        // Guard 4: Short all-single-digit unpadded runs (like "2,3,4,5,6") must be >= 6 consecutive or zero-padded ("01..05")
+        const hasPaddedOrTwoDigit = run.some(r => r.padded || r.day >= 10);
+        if (!isOcrMode && run.length < 6 && !hasPaddedOrTwoDigit) return null;
+
         return run;
       };
 
