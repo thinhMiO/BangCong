@@ -48,6 +48,10 @@
   let lastMatchedEmp = null;
   let lastMatchedType = "";
   let lastActiveEmpId = null;
+  let compareTargetMonth = null;
+  let compareTargetYear = null;
+  let lastAppMonth = null;
+  let lastAppYear = null;
 
   function joinPdfCellTokens(prev, next) {
     const a = String(prev || "").trim();
@@ -1704,18 +1708,144 @@
     };
   }
 
-  function applyCompanyValueToMine(day, field, compRaw) {
-    if (!global.monthlyStore) return false;
-    const m = global.currentMonth;
-    const y = global.currentYear;
-    if (!global.monthlyStore[m]) global.monthlyStore[m] = {};
-    if (!global.monthlyStore[m][day]) {
-      const isSun = (new Date(y, m - 1, day).getDay() === 0);
-      global.monthlyStore[m][day] = {
-        shift: isSun ? "off" : "", std: isSun ? "" : 8, actual: "",
-        ot130: "", ot150: "", ot200: "", ot210: "", ot270: "", ot300: "", ot390: ""
-      };
+  function normalizeDayMap(raw) {
+    if (!raw || typeof raw !== "object") return {};
+    if (Array.isArray(raw)) {
+      const out = {};
+      for (let i = 1; i < raw.length; i++) {
+        if (raw[i] && typeof raw[i] === "object") out[i] = raw[i];
+      }
+      return out;
     }
+    return raw;
+  }
+
+  function getAppPeriod() {
+    const now = new Date();
+    const y = parseInt(global.currentYear, 10);
+    const m = parseInt(global.currentMonth, 10);
+    return {
+      year: (y >= 2000 && y <= 2099) ? y : now.getFullYear(),
+      month: (m >= 1 && m <= 12) ? m : (now.getMonth() + 1)
+    };
+  }
+
+  function getTargetPeriod() {
+    const app = getAppPeriod();
+    const y = (compareTargetYear >= 2000 && compareTargetYear <= 2099) ? compareTargetYear : app.year;
+    const m = (compareTargetMonth >= 1 && compareTargetMonth <= 12) ? compareTargetMonth : app.month;
+    return { year: y, month: m };
+  }
+
+  function getMineMonthData(year, month) {
+    const y = parseInt(year, 10);
+    const m = parseInt(month, 10);
+    const app = getAppPeriod();
+    if (y === app.year && global.monthlyStore && global.monthlyStore[m]) {
+      return normalizeDayMap(global.monthlyStore[m]);
+    }
+    const ys = global.allYearsStore && global.allYearsStore[y];
+    if (ys && ys.attendance && ys.attendance[m] && typeof ys.attendance[m] === "object") {
+      return normalizeDayMap(ys.attendance[m]);
+    }
+    const empData = global.employeesDataStore && global.employeesDataStore[global.currentEmpId];
+    if (empData && empData.years && empData.years[y] && empData.years[y].attendance) {
+      const mData = empData.years[y].attendance[m];
+      if (mData && typeof mData === "object") return normalizeDayMap(mData);
+    }
+    if (typeof global.readAttStorage === "function") {
+      const stored = global.readAttStorage(y, m, global.currentEmpId);
+      if (stored && typeof stored === "object") return normalizeDayMap(stored);
+    }
+    return {};
+  }
+
+  function countRecordedDays(mineData) {
+    if (!mineData || typeof mineData !== "object") return 0;
+    let count = 0;
+    for (const k of Object.keys(mineData)) {
+      const row = mineData[k];
+      if (!row || typeof row !== "object") continue;
+      if (FIELD_ORDER.some(f => !parseCellValue(row[f]).isEmpty)) count++;
+    }
+    return count;
+  }
+
+  function syncTargetPeriodUI() {
+    const { year, month } = getTargetPeriod();
+    const app = getAppPeriod();
+    const isDiff = (year !== app.year || month !== app.month);
+
+    const monthLabel = document.getElementById("compareTargetMonthLabel");
+    if (monthLabel) monthLabel.textContent = `Tháng ${month}/${year}`;
+
+    const selM = document.getElementById("compareTargetMonth");
+    if (selM) selM.value = String(month);
+
+    const inpY = document.getElementById("compareTargetYear");
+    if (inpY) inpY.value = String(year);
+
+    const bar = document.getElementById("comparePeriodBar");
+    if (bar) {
+      bar.classList.toggle("border-amber-300", isDiff);
+      bar.classList.toggle("bg-amber-50/50", isDiff);
+      bar.classList.toggle("border-[#E2E8F0]", !isDiff);
+      bar.classList.toggle("bg-[#F8FAFC]", !isDiff);
+    }
+
+    const diffWrap = document.getElementById("compareDifferentPeriodWrap");
+    if (diffWrap) diffWrap.classList.toggle("hidden", !isDiff);
+
+    const btnUseCur = document.getElementById("btnCompareUseCurrentMonth");
+    if (btnUseCur) btnUseCur.textContent = `Về T${app.month}/${app.year}`;
+  }
+
+  function setTargetPeriod(newYear, newMonth, opts = {}) {
+    const app = getAppPeriod();
+    let y = parseInt(newYear, 10);
+    let m = parseInt(newMonth, 10);
+    if (!y || isNaN(y)) y = getTargetPeriod().year || app.year;
+    if (!m || isNaN(m)) m = getTargetPeriod().month || app.month;
+    y = Math.max(2000, Math.min(2099, y));
+    m = Math.max(1, Math.min(12, m));
+
+    compareTargetYear = y;
+    compareTargetMonth = m;
+    syncTargetPeriodUI();
+
+    if (opts.triggerRender !== false && lastParsedMeta && lastParsedEmployees.length) {
+      renderResultsUI();
+      if (lastMatchedEmp) {
+        updateStatusAfterMatch(
+          lastMatchedEmp.code || lastMatchedEmp.name,
+          { emp: lastMatchedEmp, matchType: lastMatchedType, matchCount: 1 },
+          lastParsedEmployees.length
+        );
+      }
+    }
+    return { year: y, month: m };
+  }
+
+  function stepTargetMonth(delta) {
+    const cur = getTargetPeriod();
+    let m = cur.month + delta;
+    let y = cur.year;
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    return setTargetPeriod(y, m);
+  }
+
+  function stepTargetYear(delta) {
+    const cur = getTargetPeriod();
+    const targetY = Math.max(2000, Math.min(2099, cur.year + delta));
+    const targetM = (delta < 0 && cur.month === 1) ? 12 : cur.month;
+    return setTargetPeriod(targetY, targetM);
+  }
+
+  function applyCompanyValueToMine(day, field, compRaw, targetYear, targetMonth) {
+    const fallbackPeriod = getTargetPeriod();
+    const y = parseInt(targetYear, 10) || fallbackPeriod.year;
+    const m = parseInt(targetMonth, 10) || fallbackPeriod.month;
     const parsed = parseCellValue(compRaw);
     let valueToSet = "";
     if (!parsed.isEmpty) {
@@ -1727,23 +1857,58 @@
         valueToSet = parsed.paidHours === 0 ? "" : parsed.paidHours;
       }
     }
-    global.monthlyStore[m][day][field] = valueToSet;
+
+    if (typeof global.applyExternalAttendanceCell === "function") {
+      return Boolean(global.applyExternalAttendanceCell(y, m, day, field, valueToSet));
+    }
+
+    const app = getAppPeriod();
+    const makeDefaultRow = () => {
+      const isSun = (new Date(y, m - 1, day).getDay() === 0);
+      return {
+        shift: isSun ? "off" : "", std: isSun ? "" : 8, actual: "",
+        ot130: "", ot150: "", ot200: "", ot210: "", ot270: "", ot300: "", ot390: ""
+      };
+    };
+
+    if (y === app.year) {
+      if (!global.monthlyStore) return false;
+      global.monthlyStore[m] = normalizeDayMap(global.monthlyStore[m]);
+      if (!global.monthlyStore[m][day]) global.monthlyStore[m][day] = makeDefaultRow();
+      global.monthlyStore[m][day][field] = valueToSet;
+      if (typeof global.writeAttStorage === "function") {
+        global.writeAttStorage(y, m, global.monthlyStore[m], global.currentEmpId);
+      }
+      if (typeof global.saveYearToMemoryAndStorage === "function") {
+        global.saveYearToMemoryAndStorage(y);
+      }
+      if (m === app.month) {
+        if (typeof global.renderUnifiedTable === "function") global.renderUnifiedTable();
+        if (typeof global.recalculateMonth === "function") global.recalculateMonth();
+      }
+      if (typeof global.triggerAutoSave === "function") global.triggerAutoSave();
+      return true;
+    }
+
+    if (!global.allYearsStore) global.allYearsStore = {};
+    if (!global.allYearsStore[y]) global.allYearsStore[y] = { attendance: {}, configs: {} };
+    if (!global.allYearsStore[y].attendance || Array.isArray(global.allYearsStore[y].attendance)) {
+      global.allYearsStore[y].attendance = {};
+    }
+    const mObj = normalizeDayMap(global.allYearsStore[y].attendance[m] || (typeof global.readAttStorage === "function" ? global.readAttStorage(y, m, global.currentEmpId) : null));
+    if (!mObj[day]) mObj[day] = makeDefaultRow();
+    mObj[day][field] = valueToSet;
+    global.allYearsStore[y].attendance[m] = mObj;
     if (typeof global.writeAttStorage === "function") {
-      global.writeAttStorage(y, m, global.monthlyStore[m], global.currentEmpId);
+      global.writeAttStorage(y, m, mObj, global.currentEmpId);
     }
-    if (typeof global.saveYearToMemoryAndStorage === "function") {
-      global.saveYearToMemoryAndStorage(y);
-    }
-    if (typeof global.renderUnifiedTable === "function") global.renderUnifiedTable();
-    if (typeof global.recalculateMonth === "function") global.recalculateMonth();
     if (typeof global.triggerAutoSave === "function") global.triggerAutoSave();
     return true;
   }
 
   function exportComparisonExcel() {
     if (!lastComparison || !lastMatchedEmp || !global.XLSX) return;
-    const y = global.currentYear;
-    const m = global.currentMonth;
+    const { year: y, month: m } = getTargetPeriod();
     const sheetRows = [
       [`ĐỐI CHIẾU CHẤM CÔNG THÁNG ${m}/${y}`],
       [`Mã NV công ty: ${lastMatchedEmp.code || "---"}`, `Họ tên: ${lastMatchedEmp.name || "---"}`, `File: ${lastParsedMeta?.fileName || ""}`],
@@ -1827,9 +1992,9 @@
       return;
     }
 
-    const y = global.currentYear;
-    const m = global.currentMonth;
-    const mineData = (global.monthlyStore && global.monthlyStore[m]) ? global.monthlyStore[m] : {};
+    const { year: y, month: m } = getTargetPeriod();
+    const mineData = getMineMonthData(y, m);
+    const recordedDaysCount = countRecordedDays(mineData);
     const daysToCheck = lastParsedMeta.daysList.length ? lastParsedMeta.daysList : [];
     lastComparison = compareEmployeeData(lastMatchedEmp, mineData, daysToCheck, y, m);
 
@@ -1839,6 +2004,12 @@
         : (lastMatchedType === "exact_name"
           ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[10px] font-medium">Khớp theo họ tên</span>`
           : "");
+      const emptyMineHint = recordedDaysCount === 0
+        ? `<div class="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[#92400E] text-[10.5px] leading-snug">
+            <i class="fa-regular fa-calendar-xmark mr-1"></i>
+            Tháng <b>${m}/${y}</b> trên app hiện chưa có dữ liệu chấm công. Hãy chọn đúng tháng ở thanh <b>So sánh với</b> phía trên.
+           </div>`
+        : "";
       const isOcrSource = lastParsedMeta.sourceType === "image" || lastParsedMeta.sourceType === "pdf_ocr";
       const srcLabel = lastParsedMeta.sourceType === "image"
         ? "ẢNH OCR"
@@ -1858,6 +2029,7 @@
           </div>
           <span class="text-[11px] text-[#64748B]">Đối chiếu Tháng ${m}/${y} · File có ngày <b>${lastParsedMeta.minDay}–${lastParsedMeta.maxDay}</b> (${srcLabel})</span>
         </div>
+        ${emptyMineHint}
         ${ocrBanner}
       `;
     }
@@ -1981,6 +2153,7 @@
   }
 
   function updateStatusAfterMatch(queryText, mRes, totalEmpCount) {
+    const { year: y, month: m } = getTargetPeriod();
     if (lastMatchedEmp) {
       const diffCount = lastComparison ? lastComparison.diffDays : 0;
       const empLabel = lastMatchedEmp.name
@@ -1991,8 +2164,8 @@
         : "";
       setStatus(
         diffCount === 0
-          ? `Đã đối chiếu ${empLabel}${multiNote}. Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
-          : `Tìm thấy ${empLabel}${multiNote} — phát hiện ${diffCount} ngày có sai lệch.`,
+          ? `Đã đối chiếu ${empLabel}${multiNote} với Tháng ${m}/${y}. Toàn bộ ${lastComparison.totalDaysChecked} ngày đều khớp!`
+          : `Tìm thấy ${empLabel}${multiNote} — so với Tháng ${m}/${y} phát hiện ${diffCount} ngày có sai lệch.`,
         diffCount === 0 ? "ok" : "info"
       );
     } else {
@@ -2119,14 +2292,21 @@
     const modal = document.getElementById("modalCompareTimesheet");
     if (!modal) return;
     const empInfo = getActiveEmployeeInfo();
+    const app = getAppPeriod();
     const curLabel = document.getElementById("compareActiveEmpLabel");
     const overrideEl = document.getElementById("compareCodeOverride");
-    const monthLabel = document.getElementById("compareTargetMonthLabel");
     const empChanged = lastActiveEmpId !== empInfo.id;
+    const appPeriodChanged = lastAppYear !== app.year || lastAppMonth !== app.month;
     lastActiveEmpId = empInfo.id;
+    lastAppYear = app.year;
+    lastAppMonth = app.month;
+    if (compareTargetYear === null || compareTargetMonth === null || empChanged || appPeriodChanged) {
+      compareTargetYear = app.year;
+      compareTargetMonth = app.month;
+    }
     if (curLabel) curLabel.textContent = `${empInfo.name || "---"}${empInfo.cardId ? ` (MST: ${empInfo.cardId})` : ""}`;
     if (overrideEl && (empChanged || !overrideEl.value)) overrideEl.value = empInfo.cardId || "";
-    if (monthLabel) monthLabel.textContent = `Tháng ${global.currentMonth}/${global.currentYear}`;
+    syncTargetPeriodUI();
     if (lastParsedMeta && lastParsedEmployees.length) {
       if (empChanged) {
         const mRes = matchEmployee(lastParsedEmployees, empInfo.cardId, empInfo.name);
@@ -2134,6 +2314,13 @@
         lastMatchedType = mRes ? mRes.matchType : "";
       }
       renderResultsUI();
+      if (lastMatchedEmp) {
+        updateStatusAfterMatch(
+          lastMatchedEmp.code || lastMatchedEmp.name,
+          { emp: lastMatchedEmp, matchType: lastMatchedType, matchCount: 1 },
+          lastParsedEmployees.length
+        );
+      }
     }
     modal.classList.remove("hidden");
   }
@@ -2160,6 +2347,32 @@
     if (btnCloseFooter) btnCloseFooter.addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeModal();
+    });
+
+    // Target Month / Year Selector controls
+    document.getElementById("btnComparePrevMonth")?.addEventListener("click", () => stepTargetMonth(-1));
+    document.getElementById("btnCompareNextMonth")?.addEventListener("click", () => stepTargetMonth(1));
+    document.getElementById("btnComparePrevYear")?.addEventListener("click", () => stepTargetYear(-1));
+    document.getElementById("btnCompareNextYear")?.addEventListener("click", () => stepTargetYear(1));
+    document.getElementById("compareTargetMonth")?.addEventListener("change", (e) => {
+      setTargetPeriod(getTargetPeriod().year, parseInt(e.target.value, 10));
+    });
+    const targetYearInp = document.getElementById("compareTargetYear");
+    if (targetYearInp) {
+      targetYearInp.addEventListener("change", (e) => {
+        setTargetPeriod(parseInt(e.target.value, 10), getTargetPeriod().month);
+      });
+      targetYearInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          targetYearInp.blur();
+          setTargetPeriod(parseInt(targetYearInp.value, 10), getTargetPeriod().month);
+        }
+      });
+    }
+    document.getElementById("btnCompareUseCurrentMonth")?.addEventListener("click", () => {
+      const app = getAppPeriod();
+      setTargetPeriod(app.year, app.month);
     });
 
     if (inputFile) {
@@ -2341,11 +2554,19 @@
         const [dStr, field] = applyBtn.getAttribute("data-compare-apply").split("|");
         const day = parseInt(dStr, 10);
         const raw = applyBtn.getAttribute("data-compare-raw") || "";
-        if (!confirm(`Cập nhật Ngày ${day}/${global.currentMonth} · ${FIELD_LABELS[field] || field} theo số công ty (${raw || "trống"})?`)) return;
-        if (applyCompanyValueToMine(day, field, raw)) {
+        const { year: y, month: m } = getTargetPeriod();
+        if (!confirm(`Cập nhật Ngày ${day}/${m}/${y} · ${FIELD_LABELS[field] || field} theo số công ty (${raw || "trống"})?`)) return;
+        if (applyCompanyValueToMine(day, field, raw, y, m)) {
           renderResultsUI();
+          if (lastMatchedEmp) {
+            updateStatusAfterMatch(
+              lastMatchedEmp.code || lastMatchedEmp.name,
+              { emp: lastMatchedEmp, matchType: lastMatchedType, matchCount: 1 },
+              lastParsedEmployees.length
+            );
+          }
           if (typeof global.showToast === "function") {
-            global.showToast(`Đã cập nhật Ngày ${day}/${global.currentMonth} (${FIELD_LABELS[field]}) theo số công ty!`);
+            global.showToast(`Đã cập nhật Ngày ${day}/${m}/${y} (${FIELD_LABELS[field]}) theo số công ty!`);
           }
         }
       }
@@ -2370,6 +2591,12 @@
     normalizeOcrRateToken,
     normalizeOcrDayHeader,
     buildItemsFromOcrWords,
+    getTargetPeriod,
+    setTargetPeriod,
+    stepTargetMonth,
+    stepTargetYear,
+    getMineMonthData,
+    applyCompanyValueToMine,
     openModal
   };
 })(typeof window !== "undefined" ? window : globalThis);

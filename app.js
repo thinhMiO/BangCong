@@ -1819,6 +1819,103 @@ function getMonthDataForYear(year, month) {
   return null;
 }
 
+function normalizeAttendanceDayMap(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  if (Array.isArray(raw)) {
+    const out = {};
+    for (let i = 1; i < raw.length; i++) {
+      if (raw[i] && typeof raw[i] === "object") out[i] = JSON.parse(JSON.stringify(raw[i]));
+    }
+    return out;
+  }
+  return raw;
+}
+
+window.applyExternalAttendanceCell = function(year, month, day, field, value) {
+  const y = parseInt(year, 10);
+  const m = parseInt(month, 10);
+  const d = parseInt(day, 10);
+  const allowedFields = ["actual", "ot130", "ot150", "ot200", "ot210", "ot270", "ot300", "ot390"];
+  if (!y || y < 2000 || y > 2099 || !m || m < 1 || m > 12 || !d || d < 1 || d > 31) return false;
+  if (!allowedFields.includes(field)) return false;
+
+  const targetEmpId = currentEmpId || "emp_default";
+  const isSun = new Date(y, m - 1, d).getDay() === 0;
+  const makeDefaultRow = () => ({
+    shift: isSun ? "off" : "",
+    std: isSun ? "" : 8,
+    actual: "",
+    ot130: "", ot150: "", ot200: "", ot210: "", ot270: "", ot300: "", ot390: ""
+  });
+
+  if (y === currentYear) {
+    if (!monthlyStore[m] || Array.isArray(monthlyStore[m])) {
+      monthlyStore[m] = normalizeAttendanceDayMap(monthlyStore[m]);
+    }
+    if (!monthlyStore[m][d]) monthlyStore[m][d] = makeDefaultRow();
+    monthlyStore[m][d][field] = value;
+    writeAttStorage(y, m, monthlyStore[m], targetEmpId);
+    saveYearToMemoryAndStorage(y);
+    if (m === currentMonth) {
+      if (typeof renderUnifiedTable === "function") renderUnifiedTable();
+      if (typeof recalculateMonth === "function") recalculateMonth();
+    }
+    if (typeof triggerAutoSave === "function") triggerAutoSave();
+    return true;
+  }
+
+  // Khác năm đang xem: tuyệt đối không chạm monthlyStore và không gọi saveYearToMemoryAndStorage(y)
+  if (!allYearsStore[y] || typeof allYearsStore[y] !== "object") {
+    allYearsStore[y] = { attendance: {}, configs: {} };
+  }
+  if (!allYearsStore[y].attendance || Array.isArray(allYearsStore[y].attendance)) {
+    const rawAtt = allYearsStore[y].attendance;
+    const normAtt = {};
+    if (Array.isArray(rawAtt)) {
+      for (let i = 1; i < rawAtt.length; i++) {
+        if (rawAtt[i] && typeof rawAtt[i] === "object") normAtt[i] = normalizeAttendanceDayMap(rawAtt[i]);
+      }
+    }
+    allYearsStore[y].attendance = normAtt;
+  }
+  let monthObj = allYearsStore[y].attendance[m];
+  if (!monthObj) {
+    const stored = readAttStorage(y, m, targetEmpId);
+    monthObj = stored ? normalizeAttendanceDayMap(stored) : {};
+  } else {
+    monthObj = normalizeAttendanceDayMap(monthObj);
+  }
+  if (!monthObj[d]) monthObj[d] = makeDefaultRow();
+  monthObj[d][field] = value;
+  allYearsStore[y].attendance[m] = monthObj;
+
+  if (employeesDataStore[targetEmpId]) {
+    if (!employeesDataStore[targetEmpId].years) employeesDataStore[targetEmpId].years = {};
+    if (!employeesDataStore[targetEmpId].years[y]) employeesDataStore[targetEmpId].years[y] = { attendance: {}, configs: {} };
+    if (!employeesDataStore[targetEmpId].years[y].attendance || Array.isArray(employeesDataStore[targetEmpId].years[y].attendance)) {
+      employeesDataStore[targetEmpId].years[y].attendance = JSON.parse(JSON.stringify(allYearsStore[y].attendance));
+    } else {
+      employeesDataStore[targetEmpId].years[y].attendance[m] = JSON.parse(JSON.stringify(monthObj));
+    }
+    try {
+      localStorage.setItem("emp_data_" + targetEmpId, JSON.stringify(employeesDataStore[targetEmpId]));
+    } catch (e) {}
+  }
+
+  writeAttStorage(y, m, monthObj, targetEmpId);
+  addAvailableYear(y);
+
+  if (isBackendConnected) {
+    fetch(`${API_BASE}/api/attendance/${y}/${m}?emp_id=${encodeURIComponent(targetEmpId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emp_id: targetEmpId, year: y, month: m, days: monthObj })
+    }).catch(e => console.error("Lỗi lưu năm khác vào backend:", e));
+  }
+  if (typeof triggerFirebaseAutoSync === "function") triggerFirebaseAutoSync();
+  return true;
+};
+
 function getMonthConfigForYear(year, month) {
   if (year === currentYear && monthlyConfigStore[month]) {
     return monthlyConfigStore[month];

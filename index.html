@@ -2168,6 +2168,68 @@
 
       <!-- Scrollable Body -->
       <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+        <!-- Target Month / Year Selector -->
+        <div id="comparePeriodBar" class="flex flex-wrap items-center justify-between gap-2 p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#334155]">
+              <i class="fa-regular fa-calendar text-[#1D4ED8]"></i>
+              <span>So sánh với:</span>
+            </span>
+            <div class="inline-flex items-center bg-white px-1 py-0.5 rounded-lg border border-[#CBD5E1]">
+              <button type="button" id="btnComparePrevMonth"
+                class="w-8 h-8 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md text-xs transition"
+                title="Tháng trước" aria-label="Tháng trước">
+                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+              </button>
+              <select id="compareTargetMonth"
+                class="font-semibold text-[#0F172A] bg-transparent px-1.5 py-1 text-base sm:text-xs cursor-pointer outline-none"
+                aria-label="Chọn tháng đối chiếu">
+                <option value="1">Tháng 1</option>
+                <option value="2">Tháng 2</option>
+                <option value="3">Tháng 3</option>
+                <option value="4">Tháng 4</option>
+                <option value="5">Tháng 5</option>
+                <option value="6">Tháng 6</option>
+                <option value="7">Tháng 7</option>
+                <option value="8">Tháng 8</option>
+                <option value="9">Tháng 9</option>
+                <option value="10">Tháng 10</option>
+                <option value="11">Tháng 11</option>
+                <option value="12">Tháng 12</option>
+              </select>
+              <button type="button" id="btnCompareNextMonth"
+                class="w-8 h-8 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md text-xs transition"
+                title="Tháng sau" aria-label="Tháng sau">
+                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+              </button>
+            </div>
+            <div class="inline-flex items-center bg-white px-1 py-0.5 rounded-lg border border-[#CBD5E1]">
+              <button type="button" id="btnComparePrevYear"
+                class="w-8 h-8 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md text-xs transition"
+                title="Năm trước" aria-label="Năm trước">
+                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+              </button>
+              <input type="number" id="compareTargetYear" min="2000" max="2099" inputmode="numeric"
+                class="font-semibold text-[#0F172A] bg-transparent px-1 py-1 text-base sm:text-xs w-[68px] sm:w-16 text-center outline-none tabular-nums"
+                aria-label="Chọn năm đối chiếu">
+              <button type="button" id="btnCompareNextYear"
+                class="w-8 h-8 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] rounded-md text-xs transition"
+                title="Năm sau" aria-label="Năm sau">
+                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+              </button>
+            </div>
+          </div>
+          <div id="compareDifferentPeriodWrap" class="hidden flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 font-medium">
+              Khác kỳ đang xem
+            </span>
+            <button type="button" id="btnCompareUseCurrentMonth"
+              class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200 font-semibold transition">
+              Về T--/----
+            </button>
+          </div>
+        </div>
+
         <!-- Upload + Code Lookup -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
           <label id="compareDropZone" for="inputCompareFile"
@@ -2360,8 +2422,8 @@
   <script src="finance/finance-store.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-charts.js?v=20261218_ui_pro"></script>
   <script src="finance/finance-app.js?v=20261223_ui_v2"></script>
-  <script src="app.js?v=20261224_cell_anchor_note"></script>
-  <script src="compare-timesheet.js?v=20261231_pdf_exact_v10"></script>
+  <script src="app.js?v=20270102_compare_month_v11"></script>
+  <script src="compare-timesheet.js?v=20270102_compare_month_v11"></script>
 </body>
 
 </html>
